@@ -39,9 +39,15 @@ def song_ids(data: dict) -> list[dict]:
     return ((data or {}).get("result") or {}).get("songs") or []
 
 async def search_songs(http, query: str, limit: int = 8) -> list[dict]:
-    response = await http.post("/api/search/pc", data={"s": query, "type": 1, "limit": limit, "offset": 0})
-    response.raise_for_status()
-    return song_ids(response.json())
+    # The first search of a visit is often answered with an anti-bot check (code -462); asking again works.
+    for attempt in range(3):
+        response = await http.post("/api/search/pc", data={"s": query, "type": 1, "limit": limit, "offset": 0})
+        response.raise_for_status()
+        data = response.json() or {}
+        if data.get("code") != -462:
+            return song_ids(data)
+        await asyncio.sleep(0.5 + attempt)
+    return []
 
 async def lyric(http, song_id) -> str:
     response = await http.get("/api/song/lyric", params={"id": song_id, "lv": 1, "kv": 1, "tv": -1})
