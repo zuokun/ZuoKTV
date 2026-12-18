@@ -56,7 +56,7 @@ data class Badge(val id: Long, val icon: String, val name: String, val value: St
 data class Cheer(val id: Long, val emoji: String, val x: Float)
 
 @Composable
-fun StageScreen(client: KtvClient, stage: Stage) {
+fun StageScreen(client: KtvClient, stage: Stage, settingsOpen: Boolean = false) {
     val state by client.state.collectAsState()
     val link by client.link.collectAsState()
     val lyricsPair by client.lyrics.collectAsState()
@@ -241,7 +241,8 @@ fun StageScreen(client: KtvClient, stage: Stage) {
                         modifier = Modifier.align(Alignment.Center))
                 } else LyricsView(sheet, if (classic) "two" else s.lyricMode, s.guide, s.lyricScale, hasVideo, classic, time, lyricsWidth)
             }
-            BottomBar(s, current, time, Modifier.align(Alignment.BottomCenter))
+            // The play/pause bar with the song clock shows only while settings are open.
+            if (settingsOpen) BottomBar(s, current, time, Modifier.align(Alignment.BottomCenter))
             QueueCard(s, null, Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 14.dp), pillOnly = true)
             Qr(remoteUrl, 96.dp, Modifier.align(Alignment.BottomEnd).padding(end = edge, bottom = 84.dp))
         }

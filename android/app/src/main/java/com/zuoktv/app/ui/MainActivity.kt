@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
                     screen.value = "stage"
                 }, onCancel = if (client.server != null) ({ screen.value = "stage" }) else null)
                 else -> Box(Modifier.fillMaxSize()) {
-                    StageScreen(client, stage)
+                    StageScreen(client, stage, settingsOpen = screen.value == "menu")
                     if (screen.value == "menu") Menu(Modifier.align(Alignment.CenterEnd))
                 }
             }
