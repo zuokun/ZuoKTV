@@ -162,6 +162,8 @@ body:not([data-theme=classic]) .ghost.round{flex:none;width:40px;height:40px;asp
 .row-button{display:grid;place-items:center;width:40px;height:44px;flex:none;color:var(--muted);font-size:20px}
 .row-button:hover{color:var(--ink)}
 .grip{touch-action:none;cursor:grab}.grip svg{width:20px;height:20px;fill:currentColor}
+#queue .row{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#queue .grip{touch-action:none}
 .row.lifted{z-index:10;border-radius:18px;background:var(--panel2);border-top-color:transparent;box-shadow:0 18px 40px #000c,0 0 0 1px #d7fc7044;cursor:grabbing}
 .row.lifted+.row{border-top-color:transparent}
 .row.shifting{transition:transform .35s var(--spring-soft)}
@@ -453,3 +455,11 @@ body:not([data-theme=classic]) #cheers .react{background:#232a1e}
 .welcome svg{display:block;width:44px;height:44px;margin-bottom:18px;fill:none;stroke:var(--lime);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .welcome p{font:700 40px/1.08 'Space Grotesk',sans-serif;letter-spacing:-.6px;text-wrap:balance;color:var(--ink)}
 body.bare .dock{display:none}
+
+/* Shuffle sits at the right of the queue heading; it asks in a pop-up before shuffling. */
+.shuffle{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:17px;background:#ffffff14;color:var(--ink,#f2f3e8);font:700 14px 'DM Sans',sans-serif;align-self:center}
+.shuffle svg{width:17px;height:17px;fill:none;stroke:var(--lime);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.shuffle:active{transform:scale(.95)}
+.confirm{padding:6px 2px 8px}.confirm strong{display:block;font-size:20px}.confirm p{margin:8px 0 18px;color:var(--muted);font-size:15px;line-height:1.4}
+.confirm-actions{display:flex;gap:10px}.confirm-actions button{flex:1;height:48px;border-radius:24px;font-weight:700;font-size:16px}
+.confirm-cancel{background:#ffffff14}.confirm-go{background:var(--lime);color:var(--on-lime)}

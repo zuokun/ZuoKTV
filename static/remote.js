@@ -231,7 +231,7 @@ const statusKo=(item,index)=>index===0&&item.status==='ready'?'다음곡':STATUS
 function showQueue(before){
  const count=state.upcoming.length,classic=state.theme==='classic';$('queue-count').textContent=$('dock-count').textContent=count;
  // Default hides an empty queue altogether; Classic keeps its 예약곡 board with its empty notice.
- $('queue-heading').hidden=$('queue').hidden=!count&&!classic;$('queue-songs').textContent=songCount(count);
+ $('queue-heading').hidden=$('queue').hidden=!count&&!classic;$('shuffle').hidden=count<2;$('queue-songs').textContent=songCount(count);
  showWelcome();
  if(before&&count>before.upcoming.length&&!REDUCED.matches)for(const id of ['queue-count','dock-count']){const c=$(id);c.classList.remove('bump');void c.offsetWidth;c.classList.add('bump');}
  const shape=JSON.stringify([!!state.current,...state.upcoming.map(i=>[i.key,i.title,i.artist,i.status,i.error])]);  // the empty notice reads differently while a song plays
@@ -263,6 +263,25 @@ function showQueue(before){
   const ring=row.querySelector('.ring');if(ring){ring.style.setProperty('--p',item.progress||0);ring.classList.toggle('busy',!item.progress&&item.status!=='ready');}
  }
 }
+// Shuffle: asks first in a pop-up, then puts the waiting songs in a random order (Undo puts them back).
+function shuffleQueue(){
+ const count=state.upcoming.length;if(count<2)return;
+ const {panel,shut}=bottomSheet(),box=el('div',undefined,'confirm'),row=el('div',undefined,'confirm-actions'),
+  cancel=el('button','Cancel','confirm-cancel'),go=el('button','Shuffle','confirm-go');
+ box.append(el('strong','Shuffle the queue?'),el('p',`Puts the ${songCount(count)} waiting in a random order. The song playing now stays.`));
+ row.append(cancel,go);box.append(row);panel.append(box);
+ cancel.onclick=shut;
+ go.onclick=()=>{
+  haptic(12);shut();
+  const before=state.upcoming.map(i=>i.key),keys=[...before];
+  // Fisher–Yates, retried so the order always changes.
+  do{for(let i=keys.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[keys[i],keys[j]]=[keys[j],keys[i]];}}while(keys.join()===before.join());
+  send({action:'reorder',keys});
+  toast('Queue shuffled',{label:'Undo',run:()=>send({action:'reorder',keys:before.filter(k=>state.upcoming.some(i=>i.key===k)).concat(state.upcoming.map(i=>i.key).filter(k=>!before.includes(k)))})});
+ };
+ go.focus();
+}
+$('shuffle').onclick=()=>{haptic(6);shuffleQueue();};
 // An empty queue invites the next song, with a button straight to the search box.
 function emptyQueue(){
  const box=el('div',undefined,'empty'),icon=el('span',undefined,'empty-icon'),find=el('button','Find a song','empty-action');
@@ -326,6 +345,8 @@ $('lv-lines').addEventListener('click',e=>{if(e.target.closest('.lv-find')&&stat
 function move(from,to){const keys=state.upcoming.map(i=>i.key);keys.splice(to,0,...keys.splice(from,1));send({action:'reorder',keys});}
 // Drag to reorder: the grip lifts a row at once; a long press anywhere else on it lifts it after 350 ms.
 document.addEventListener('touchmove',e=>{if(dragging)e.preventDefault();},{passive:false});
+// A long press would otherwise open the phone's own menu or start selecting text, which cancels the drag.
+document.addEventListener('contextmenu',e=>{if(dragging||e.target.closest?.('#queue .row'))e.preventDefault();});
 function dragHandlers(row,grip){
  let press,startX,startY;
  grip.addEventListener('pointerdown',e=>{e.preventDefault();startDrag(row,e);});
@@ -338,25 +359,31 @@ function dragHandlers(row,grip){
 }
 function startDrag(row,e){
  if(dragging)return;
- const rows=[...$('queue').children].filter(r=>r.dataset.key),from=rows.indexOf(row),boxes=rows.map(r=>r.getBoundingClientRect());
- dragging={row,from,to:from,y:e.clientY,rows,boxes,height:boxes[from].height};
+ // Only rows on screen: those folded behind "Show N more" have no position to drop between.
+ // Boxes are in page coordinates, so scrolling during the drag (near the screen edges) keeps the row under the finger.
+ const rows=[...$('queue').children].filter(r=>r.dataset.key&&!r.classList.contains('folded')),from=rows.indexOf(row);
+ if(from<0)return;
+ const boxes=rows.map(r=>{const b=r.getBoundingClientRect();return{top:b.top+scrollY,height:b.height};});
+ dragging={row,from,to:from,y:e.clientY+scrollY,lastY:e.clientY,rows,boxes,height:boxes[from].height};
  row.classList.add('lifted');row.dataset.dragged='1';for(const r of rows)if(r!==row)r.classList.add('shifting');
  haptic(15);
  addEventListener('pointermove',onDrag);addEventListener('pointerup',endDrag,{once:true});addEventListener('pointercancel',endDrag,{once:true});
 }
 function onDrag(e){
- const d=dragging,dy=e.clientY-d.y;d.row.style.translate=`0 ${dy}px`;
+ const d=dragging;if(e)d.lastY=e.clientY;const dy=d.lastY+scrollY-d.y;d.row.style.translate=`0 ${dy}px`;
  const middle=d.boxes[d.from].top+d.height/2+dy;
  let to=d.boxes.findIndex(box=>middle<box.top+box.height/2);if(to<0)to=d.rows.length-1;else if(to>d.from)to--;
  if(to!==d.to){
   d.to=to;haptic(5);
   d.rows.forEach((r,i)=>{if(r===d.row)return;const shift=d.from<to&&i>d.from&&i<=to?-d.height:d.from>to&&i<d.from&&i>=to?d.height:0;r.style.transform=shift?`translateY(${shift}px)`:'';});
  }
- // Scroll when dragging near the top or bottom edge.
- if(e.clientY<80)scrollBy(0,-8);else if(e.clientY>innerHeight-110)scrollBy(0,8);
+ // Scroll when dragging near the top or bottom edge, and keep scrolling while the finger rests there.
+ const step=d.lastY<80?-8:d.lastY>innerHeight-110?8:0;
+ cancelAnimationFrame(d.scroll);
+ if(step)d.scroll=requestAnimationFrame(()=>{if(dragging!==d)return;const was=scrollY;scrollBy(0,step);if(scrollY!==was)onDrag();});
 }
 function endDrag(){
- const d=dragging;removeEventListener('pointermove',onDrag);removeEventListener('pointerup',endDrag);removeEventListener('pointercancel',endDrag);
+ const d=dragging;if(!d)return;cancelAnimationFrame(d.scroll);removeEventListener('pointermove',onDrag);removeEventListener('pointerup',endDrag);removeEventListener('pointercancel',endDrag);
  const target=d.boxes[d.to].top-d.boxes[d.from].top+(d.to>d.from?d.boxes[d.to].height-d.height:0);
  const settle=d.row.animate([{translate:d.row.style.translate||'0 0'},{translate:`0 ${target}px`}],{duration:REDUCED.matches?1:260,easing:'cubic-bezier(.34,1.3,.64,1)',fill:'forwards'});
  settle.onfinish=()=>{
@@ -364,8 +391,9 @@ function endDrag(){
   if(d.to!==d.from){
    // Show the new order now; the server's answer then matches it, so nothing jumps.
    const order=state.upcoming.map(i=>i.key);order.splice(d.to,0,...order.splice(d.from,1));
+   // Send that same order: moving again from the reordered list would move a second song too.
    state={...state,upcoming:order.map(key=>state.upcoming.find(i=>i.key===key))};queueShape=null;
-   move(d.from,d.to);
+   send({action:'reorder',keys:order});
   }else queueShape=null;
   showQueue(state);
  };
