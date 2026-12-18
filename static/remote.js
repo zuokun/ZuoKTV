@@ -411,7 +411,7 @@ async function loadRecent(){
   const songs=await api('/api/recent'),shape=songs.map(song=>song.id).join();
   if(shape===recentShape)return;
   recentShape=shape;$('recent').replaceChildren();
-  songs.forEach(song=>showResult({...song,channel:song.artist,parsed:{artist:song.artist,title:song.title}},$('recent'),(row,next)=>swipeable(row,song,next)));
+  songs.forEach(song=>showResult({...song,channel:song.artist,parsed:{artist:song.artist,title:song.title,event:song.event}},$('recent'),(row,next)=>swipeable(row,song,next)));
   if(!songs.length)$('recent').append(emptyNote('♪','아직 부른 노래가 없어요','Nothing sung yet.'));
  }catch{}
 }
@@ -429,8 +429,10 @@ const PLUS='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h1
 function songRow(song){
  const row=el('div',undefined,'song-row'),art=el('img',undefined,'art'),text=el('div',undefined,'t'),sub=el('span');
  row.dataset.id=song.id;art.loading='lazy';art.alt='';art.src=song.thumbnail||thumbnail(song.id);
- sub.textContent=song.sub??song.artist??'';
+ // Singer · event (a live show, when there is one); a search result keeps its full YouTube title below, faint.
+ sub.textContent=song.sub??[song.artist,song.event].filter(Boolean).join(' · ');
  text.append(el('b',song.title),sub);
+ if(song.source&&song.source!==song.title)text.append(el('small',song.source,'source'));
  // The length sits on the thumbnail, as on YouTube, rather than after a separator.
  const thumb=el('div',undefined,'thumb');thumb.append(art);if(song.duration)thumb.append(el('span',clock(song.duration),'len'));
  const add=el('button',undefined,'ib add'),tag=el('span',undefined,'tag'),more=el('button',undefined,'ib dots');
@@ -455,7 +457,7 @@ function markQueued(){
  for(const row of document.querySelectorAll('.song-row'))markRow(row);
 }
 function markRow(row){
- const at=placed.get(row.dataset.id),[,text,add,tag]=row.children,sub=text.lastChild;
+ const at=placed.get(row.dataset.id),[,text,add,tag]=row.children,sub=text.children[1];  // the singer line, above any YouTube title
  add.hidden=!!at;tag.hidden=!at;tag.textContent=at?(at.n?`#${at.n} in queue`:'Singing'):'';
  if(at&&at.item.status!=='ready'){sub.replaceChildren(el('em',at.item.status==='error'?'Error preparing':'Preparing'));}
  else if(sub.textContent!==row.plain)sub.textContent=row.plain;
@@ -491,7 +493,7 @@ function sorted(sort){
 }
 async function loadLibrary(){
  let songs;try{songs=await api('/api/songbook');}catch{return;}
- library=songs.map(s=>({...s,parsed:{artist:s.artist,title:s.title},letter:letterOf(s.title),find:`${s.title} ${s.artist}`.toLowerCase()}));
+ library=songs.map(s=>({...s,parsed:{artist:s.artist,title:s.title},letter:letterOf(s.title),find:`${s.title} ${s.artist} ${s.event||''}`.toLowerCase()}));
  // Keep built rows (they're reordered, not rebuilt); drop those for songs that went away.
  const ids=new Map(library.map(s=>[s.id,s]));
  for(const [id,row] of libraryRows){const song=ids.get(id);if(song)row.song=song;else{row.remove();libraryRows.delete(id);}}
@@ -583,7 +585,11 @@ const pick=(row,next)=>{const box=el('div',undefined,'pick');box.append(row,next
 // its play-next key puts it at the front instead (moving it up if it is already waiting).
 function showResult(song,list=$('results'),wrap=pick,index=-1){
  const b=el('button',undefined,index<0?'result':'result enter');
- const image=el('img');image.src=song.thumbnail;image.alt='';const info=el('div');const title=el('strong',song.title);if(song.cached)title.append(el('span','READY','tag'));const note=el('small',undefined,'result-note classic-only');info.append(title,el('small',`${song.channel} · ${clock(song.duration)}`),note);const status=el('span');icon(status,'add');b.append(image,info,status);
+ const image=el('img');image.src=song.thumbnail;image.alt='';const info=el('div');
+ // The song by name, then singer · event · length; the full YouTube title stays below, faint, to check against.
+ const p=song.parsed||{},title=el('strong',p.title||song.title);if(song.cached)title.append(el('span','READY','tag'));const note=el('small',undefined,'result-note classic-only');
+ info.append(title,el('small',[p.artist||song.channel,p.event,clock(song.duration)].filter(Boolean).join(' · ')));
+ if(p.title&&song.title&&song.title!==p.title)info.append(el('small',song.title,'result-source'));info.append(note);const status=el('span');icon(status,'add');b.append(image,info,status);
  // Classic swaps the channel line for what happened to the add.
  const mark=(name,...text)=>{b.classList.remove('added','failed');b.classList.add(name);note.replaceChildren(...text);};
  const add=async(button,path,said,message)=>{
@@ -746,7 +752,7 @@ async function loadPage(){
   if(run!==searchRun)return;
   if(first)$('results').replaceChildren();
   const classic=isClassic();
-  results.forEach((s,i)=>{search.seen.add(s.id);if(classic)showResult(s,$('results'),undefined,i);else $('results').append(songRow({...s,artist:s.parsed?.artist,sub:s.channel}));});
+  results.forEach((s,i)=>{search.seen.add(s.id);if(classic)showResult(s,$('results'),undefined,i);else $('results').append(songRow({...s,title:s.parsed?.title||s.title,artist:s.parsed?.artist,event:s.parsed?.event,source:s.title}));});
   $('more').hidden=results.length===0||search.page>=9;$('results').dataset.state=search.seen.size?'':'none';
   $('results-end').hidden=!$('more').hidden||!search.seen.size;
   if(!search.seen.size)$('results').append(classic?emptyNote('없음','검색 결과가 없어요','No songs found. Try the title in its original language, or just the artist.'):el('div','No matches','empty2'));

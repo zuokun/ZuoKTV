@@ -463,3 +463,5 @@ body.bare .dock{display:none}
 .confirm{padding:6px 2px 8px}.confirm strong{display:block;font-size:20px}.confirm p{margin:8px 0 18px;color:var(--muted);font-size:15px;line-height:1.4}
 .confirm-actions{display:flex;gap:10px}.confirm-actions button{flex:1;height:48px;border-radius:24px;font-weight:700;font-size:16px}
 .confirm-cancel{background:#ffffff14}.confirm-go{background:var(--lime);color:var(--on-lime)}
+.result small.result-source{opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song-row .t small.source{font-size:12px;color:var(--muted);opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

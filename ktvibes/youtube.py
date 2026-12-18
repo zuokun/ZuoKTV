@@ -56,8 +56,13 @@ def search(query: str, page: int = 0, size: int = 10) -> list[dict]:
         result = ydl.extract_info(f"ytsearch{last}:{query}", download=False)
     return [{"id": e["id"], "title": e.get("title", "Untitled"), "channel": e.get("channel") or e.get("uploader", ""),
              "duration": e.get("duration"), "thumbnail": f'https://i.ytimg.com/vi/{e["id"]}/mqdefault.jpg',
-             "parsed": parse_title(e.get("title", ""), e.get("channel") or e.get("uploader", ""))}
+             "parsed": described(e.get("title", ""), e.get("channel") or e.get("uploader", ""))}
             for e in result.get("entries", []) if e and ID.fullmatch(e.get("id", "")) and is_music(e.get("title", ""), e.get("duration"))]
+
+def described(title: str, channel: str = "") -> dict:
+    """Singer, song and the live performance or event (if any) for a YouTube title, as the remote lists results."""
+    parsed = parse_title(title, channel)
+    return {**parsed, "event": names.event(title, parsed["artist"], parsed["title"])}
 
 def _extract(options: dict, video_id: str, progress=None, attempts: int = 4) -> dict:
     """Download with fresh stream URLs on HTTP 403, which YouTube returns intermittently.
