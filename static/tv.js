@@ -217,7 +217,7 @@ function showLyrics(item){
 // Classic theme: the noraebang top strip and the room's clock, which counts down between broadcasts.
 const classic=()=>document.body.dataset.theme==='classic';
 function showClassicBar(s){$('cb-number').textContent=s.current?.number??'';$('cb-title').textContent=s.current?`${s.current.title} - ${s.current.artist}`:s.time_up?'이용해 주셔서 감사합니다':'노래를 선택해 주세요 · Pick a song';$('cb-title').classList.toggle('idle',!s.current);$('cb-reserved').textContent=String(s.upcoming.length).padStart(2,'0');}
-const SPEC_GUIDE={off:'끔',latin:'로마자 Aa',jyutping:'粵拼',hangul:'한글 가',kana:'가나 あ'};
+const SPEC_GUIDE={off:'끔',latin:'로마자 Aa',jyutping:'粵拼',taigi:'台語',hangul:'한글 가',kana:'가나 あ'};
 function showSpecs(s){$('spec-key').textContent=!s.key?'원키':`${s.key>0?'♯':'♭'}${Math.abs(s.key)}`;$('spec-tempo').textContent=`${Math.round((s.speed??1)*100)}%`;$('spec-guide').textContent=SPEC_GUIDE[s.guide]??'—';}
 // Between songs Classic shows the reservation table: the next song (already on stage) first, then the queue.
 const lcdSpan=(text,ghost)=>{const span=el('span',text,'lcd');span.dataset.ghost=ghost;return span;};
@@ -265,20 +265,20 @@ function reserved(){$('cb-dial').hidden=true;showAttractDial('');}
 function placeLyrics(list){
  lyrics=list;firstLine=lyrics.findIndex(line=>line.text);$('lyrics').replaceChildren();
  slots=[];wipes=[];let slot=0;lyrics.forEach((line,i)=>{if(breakAfter(i-1))slot=0;slots[i]=slot;slot^=1;});
- const readings=(latin,hangul,jyutping,kana)=>{const rt=el('rt');rt.append(el('span',latin||'','latin'),el('span',jyutping||'','jyutping'),el('span',hangul||'','hangul'),el('span',kana||'','kana'));return rt;};
+ const readings=(latin,hangul,jyutping,kana,taigi)=>{const rt=el('rt');rt.append(el('span',latin||'','latin'),el('span',jyutping||'','jyutping'),el('span',taigi||'','taigi'),el('span',hangul||'','hangul'),el('span',kana||'','kana'));return rt;};
  lyrics.forEach((line,i)=>{
   const p=el('p',line.units?undefined:line.text||'♪','lyric'),units=line.units||[],rts=[];p.dir='auto';p.dataset.slot=slots[i];
   for(let n=0;n<units.length;n++){
-   const [text,from,,latin,hangul,jyutping,kana,group]=units[n];
+   const [text,from,,latin,hangul,jyutping,kana,group,taigi]=units[n];
    // A kanji word's kana (unit[7] names its group) is one ruby over all its units, and wipes over the whole word.
    if(group!=null){
     let end=n;while(units[end+1]?.[7]===group)end++;
-    const ruby=el('ruby',undefined,'kana-group'),rt=readings(latin,hangul,jyutping,kana),last=units[end][0],word=last.trimEnd();
+    const ruby=el('ruby',undefined,'kana-group'),rt=readings(latin,hangul,jyutping,kana,taigi),last=units[end][0],word=last.trimEnd();
     ruby.append(...units.slice(n,end).map(unit=>el('span',unit[0],'unit')),el('span',word,'unit'),rt);
     rts.push([rt,from,units[end][2]]);p.append(ruby,last.slice(word.length));n=end;continue;
    }
-   const span=el('span',undefined,latin||hangul||jyutping?'unit ruby':'unit');
-   if(latin||hangul||jyutping){const word=text.trimEnd(),ruby=el('ruby',word);ruby.append(readings(latin,hangul,jyutping));span.append(ruby);p.append(span,text.slice(word.length));}else{span.textContent=text;p.append(span);}
+   const span=el('span',undefined,latin||hangul||jyutping||taigi?'unit ruby':'unit');
+   if(latin||hangul||jyutping||taigi){const word=text.trimEnd(),ruby=el('ruby',word);ruby.append(readings(latin,hangul,jyutping,undefined,taigi));span.append(ruby);p.append(span,text.slice(word.length));}else{span.textContent=text;p.append(span);}
   }
   wipes[i]={spans:[...p.querySelectorAll('.unit')],rts};  // what frame() fills, found once here rather than every frame
   $('lyrics').append(p);

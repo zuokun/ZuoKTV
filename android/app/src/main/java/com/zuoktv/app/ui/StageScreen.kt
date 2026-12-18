@@ -49,7 +49,7 @@ fun prepStatus(i: Item): String {
     return if (pct == null || i.status == "error") text else "$text $pct%"
 }
 fun clock(seconds: Double): String { val s = seconds.coerceAtLeast(0.0).toInt(); return "${s / 60}:${(s % 60).toString().padStart(2, '0')}" }
-val GUIDE_BADGES = mapOf("off" to ("–" to "Guide off"), "latin" to ("Aa" to "Romanization"), "jyutping" to ("粵" to "Jyutping"),
+val GUIDE_BADGES = mapOf("off" to ("–" to "Guide off"), "latin" to ("Aa" to "Romanization"), "jyutping" to ("粵" to "Jyutping"), "taigi" to ("台" to "台語"),
     "hangul" to ("가" to "한글"), "kana" to ("あ" to "Japanese kana"))
 
 data class Badge(val id: Long, val icon: String, val name: String, val value: String)

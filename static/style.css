@@ -113,6 +113,7 @@ body.intro .title-card :is(h1,p),body.intro .title-card::after{opacity:1;transfo
 .tv-controls label input{margin:0}
 
 [data-guide=jyutping] #lyrics rt:has(.jyutping:not(:empty)){display:revert}[data-guide=jyutping] #lyrics rt .jyutping{display:inline}[data-guide=jyutping] #lyrics .lyric{line-height:1.8}
+[data-guide=taigi] #lyrics rt:has(.taigi:not(:empty)){display:revert}[data-guide=taigi] #lyrics rt .taigi{display:inline}[data-guide=taigi] #lyrics .lyric{line-height:1.8}
 [data-guide=kana] #lyrics rt:has(.kana:not(:empty)){display:revert}[data-guide=kana] #lyrics rt .kana{display:inline}[data-guide=kana] #lyrics .lyric{line-height:1.8}
 /* A kanji word's kana spans its units rather than sitting inside one, so the reading wipes by itself (tv.js sets its --p). */
 #lyrics ruby.kana-group{ruby-align:center}#lyrics .lyric.active .kana-group rt{--p:0}#lyrics .lyric.active .kana-group rt>span{background:linear-gradient(90deg,var(--lime) calc(var(--p)*100%),#fff calc(var(--p)*100%));-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}

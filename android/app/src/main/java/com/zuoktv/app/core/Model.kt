@@ -2,29 +2,31 @@ package com.zuoktv.app.core
 
 import kotlinx.serialization.json.*
 
-/** One timed character or word: [text, from, to, latin, hangul, jyutping, kana, kana group], as the Python server stores it. */
+/** One timed character or word: [text, from, to, latin, hangul, jyutping, kana, kana group, taigi], as the Python server stores it. */
 class LUnit(var text: String, var from: Double, var to: Double) {
     var latin = ""
     var hangul = ""
     var jyutping = ""
     var kana = ""
+    var taigi = ""
     var group: Int? = null
 
-    fun copy() = LUnit(text, from, to).also { it.latin = latin; it.hangul = hangul; it.jyutping = jyutping; it.kana = kana; it.group = group }
+    fun copy() = LUnit(text, from, to).also { it.latin = latin; it.hangul = hangul; it.jyutping = jyutping; it.kana = kana; it.group = group; it.taigi = taigi }
 
-    /** The guide text for a slot name used by the remote ("latin", "hangul", "jyutping", "kana"). */
-    fun guide(mode: String) = when (mode) { "latin" -> latin; "hangul" -> hangul; "jyutping" -> jyutping; "kana" -> kana; else -> "" }
+    /** The guide text for a slot name used by the remote ("latin", "hangul", "jyutping", "taigi", "kana"). */
+    fun guide(mode: String) = when (mode) { "latin" -> latin; "hangul" -> hangul; "jyutping" -> jyutping; "taigi" -> taigi; "kana" -> kana; else -> "" }
 
     fun toJson() = buildJsonArray {
         add(text); add(r2(from)); add(r2(to)); add(latin); add(hangul); add(jyutping); add(kana)
         if (group == null) add(JsonNull) else add(group)
+        add(taigi)
     }
 
     companion object {
         fun fromJson(a: JsonArray): LUnit {
             val u = LUnit(a[0].jsonPrimitive.content, a[1].jsonPrimitive.double, a[2].jsonPrimitive.double)
             fun s(i: Int) = a.getOrNull(i)?.let { if (it is JsonNull) "" else it.jsonPrimitive.content } ?: ""
-            u.latin = s(3); u.hangul = s(4); u.jyutping = s(5); u.kana = s(6)
+            u.latin = s(3); u.hangul = s(4); u.jyutping = s(5); u.kana = s(6); u.taigi = s(8)
             u.group = a.getOrNull(7)?.let { if (it is JsonNull) null else it.jsonPrimitive.intOrNull }
             return u
         }

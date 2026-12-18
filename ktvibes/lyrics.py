@@ -17,11 +17,13 @@ def split_units(text: str) -> list[str]:
     return UNIT.findall(text)
 
 # A timed unit is [text, from, to], then one slot per pronunciation guide; kana also keeps its ruby group in slot 7.
-GUIDE_SLOTS = {"latin": 3, "jyutping": 5, "hangul": 4, "kana": 6}
+# Taiwanese Hokkien (Tâi-lô) sits in slot 8, after the kana group.
+GUIDE_SLOTS = {"latin": 3, "jyutping": 5, "taigi": 8, "hangul": 4, "kana": 6}
 
 def put(unit: list, slot: int, *values):
     """Write a guide's slots and leave the others alone, so guides can be added in any order."""
-    unit.extend([""] * (slot + len(values) - len(unit)))
+    while len(unit) < slot + len(values):
+        unit.append(None if len(unit) == 7 else "")  # slot 7 is the kana group, None when there is none
     unit[slot:slot + len(values)] = values
 
 def weight(unit: str) -> int:
@@ -185,6 +187,34 @@ def add_jyutping(lines: list[dict]) -> list[dict]:
         for unit in units:
             sounds = [next(readings, (None, None))[1] for _ in unit[0]]
             put(unit, 5, " ".join(filter(None, sounds)))
+    return lines
+
+HAN = re.compile(r"[\u3400-\u9fff\uf900-\ufaff\U00020000-\U0002ffff]+")
+@functools.cache
+def taibun():
+    from taibun import Converter
+    return Converter(system="Tailo", dialect="south", format="mark", delimiter="-", sandhi="none")
+
+def taigi_readings(text: str) -> list[str]:
+    """One Tâi-lô syllable per Han character in text ("" where it has none); words first, so readings fit their context."""
+    out = []
+    for run in HAN.findall(text):
+        sounds = re.split(r"[\s-]+", taibun().get(run).strip())
+        if len(sounds) != len(run):
+            sounds = [taibun().get(ch).strip() for ch in run]
+        out += ["" if sound == ch or not sound else sound.lower() for sound, ch in zip(sounds, run)]
+    return out
+
+def add_taigi(lines: list[dict]) -> list[dict]:
+    """Store Taiwanese Hokkien in Tâi-lô as unit[8] for Chinese characters, for the "taigi" guide."""
+    for line in lines:
+        units = line.get("units")
+        if not units or line.get("lang") == "ja" or not HAN.search(line["text"]):
+            continue
+        readings = iter(taigi_readings("".join(u[0] for u in units)))
+        for unit in units:
+            sounds = [next(readings, "") for _ in "".join(HAN.findall(unit[0]))]
+            put(unit, 8, " ".join(filter(None, sounds)))
     return lines
 
 HANGUL = re.compile(r"[\uac00-\ud7a3]")

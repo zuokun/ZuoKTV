@@ -9,7 +9,7 @@ from . import align, guides, names, songbook, stems, youtube, lyrics
 
 log = logging.getLogger(__name__)
 TIMING_VERSION = 10  # bump when alignment changes, so cached timing is rebuilt
-GUIDES_VERSION = 1  # bump when guide output changes: cached timing keeps, and only the guides are redone
+GUIDES_VERSION = 2  # bump when guide output changes: cached timing keeps, and only the guides are redone
 # (Korean romanization keeps a reading it already has, so changing it needs a TIMING_VERSION bump.)
 LYRICS_RECHECK = 7 * 86400  # a song LRCLIB had no lyrics for is looked up again after this long
 STARTED = time.time()  # energy-only timing (aligner failed) cached before this run is retried once
@@ -53,7 +53,7 @@ def fetch_video(video_id, folder, progress):
 
 def add_guides(lines: list[dict]) -> list[dict]:
     """Every pronunciation guide; each writes only its own unit slots, so cached lines can be redone."""
-    return lyrics.add_kana(lyrics.add_jyutping(guides.add_hangul(lyrics.add_korean_romanization(lyrics.add_pinyin(lyrics.add_romaji(lines))))))
+    return lyrics.add_taigi(lyrics.add_kana(lyrics.add_jyutping(guides.add_hangul(lyrics.add_korean_romanization(lyrics.add_pinyin(lyrics.add_romaji(lines)))))))
 
 def save_timed(folder: Path, key: str, aligned: bool, lines: list[dict]):
     temporary = folder / "timed.tmp"

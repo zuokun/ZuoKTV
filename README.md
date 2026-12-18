@@ -22,6 +22,7 @@
 - **Pronunciation guides** sit above the lyrics. Cycle them with **G** or from the remote.
   - Chinese: pinyin, and Hangul.
   - Cantonese: jyutping. Songs written in Cantonese switch to it automatically.
+  - Taiwanese (台語): Tâi-lô, chosen with the 台 button.
   - Korean: romanization of the sung pronunciation.
   - Japanese: romaji, or kana (furigana over the kanji).
   - English: Hangul.
@@ -139,7 +140,7 @@ ZuoKTV downloads from YouTube with [yt-dlp](https://github.com/yt-dlp/yt-dlp) fo
 ```
 YouTube ──yt-dlp──▶ audio + video ──Demucs──▶ vocals / instrumental
 LRCLIB ──────────▶ line-timed lyrics ──MMS aligner──▶ per-character timing
-                                     └─▶ pinyin · jyutping · romaji · romanization · 한글
+                                     └─▶ pinyin · jyutping · 台語 · romaji · romanization · 한글
 ```
 
 | Step | What happens | Time |
