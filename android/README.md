@@ -11,7 +11,7 @@ A native TV app for ZuoKTV. The **PC keeps doing the heavy work** (YouTube downl
    Choose **Install**.
 4. Open **ZuoKTV** from the home screen. It searches the network for the PC; pick it, or type the address ZuoKTV printed (for example `192.168.1.20:8765`).
 
-Updating: press Back for settings and choose **Update app**. The first time, Android asks you to allow ZuoKTV to install apps; allow it and press **Update app** again. You can also install the new APK with Downloader as above; it installs over the old one and keeps your settings.
+Updating: press Back for settings and choose **Update app**. The first time, Android asks you to allow ZuoKTV to install apps; allow it and press **Update app** again. To update the PC too, choose **Update PC server**: the PC pulls the latest ZuoKTV and restarts itself (if the new version needs new packages, it asks you to restart it on the PC instead). You can also install the new APK with Downloader as above; it installs over the old one and keeps your settings.
 
 Using `adb` from the PC instead: turn on **Network debugging** in the Shield's developer options, then run `adb connect <shield-ip>` and `adb install -r ZuoKTV.apk`.
 

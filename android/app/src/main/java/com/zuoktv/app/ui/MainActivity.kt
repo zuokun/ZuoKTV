@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(Unit) { focus.requestFocus() }
         val state by client.state.collectAsState()
         val update by updater.status.collectAsState()
+        var serverUpdate by remember { mutableStateOf("") }
         Box(modifier.padding(end = 20.dp)) {
             Column(Modifier.width(250.dp).background(Color(0xE61B1E1D), RoundedCornerShape(12.dp)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -87,6 +88,13 @@ class MainActivity : ComponentActivity() {
                 MenuButton("Change PC") { client.disconnect(); screen.value = "setup" }
                 MenuButton("Update app") { updater.run() }
                 if (update.isNotEmpty()) Text(update, style = TextStyle(fontSize = 10.sp, color = Lime), modifier = Modifier.fillMaxWidth())
+                MenuButton("Update PC server") {
+                    if (serverUpdate != "Updating the PC…") {
+                        serverUpdate = "Updating the PC…"
+                        lifecycleScope.launch { serverUpdate = client.updateServer() }
+                    }
+                }
+                if (serverUpdate.isNotEmpty()) Text(serverUpdate, style = TextStyle(fontSize = 10.sp, color = Lime), modifier = Modifier.fillMaxWidth())
             }
         }
     }

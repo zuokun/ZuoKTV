@@ -105,6 +105,8 @@ Stop ZuoKTV (Ctrl+C), then run:
 zuoktv update
 ```
 
+With the Android TV app you can also do this from the TV: Settings › **Update PC server**.
+
 This pulls the latest version; the next `zuoktv` installs any new dependencies. See [CHANGELOG.md](CHANGELOG.md) for what changed. Manual installs: `git pull`, then `uv run zuoktv`. Your cached songs and queue are kept. Songs cached as FLAC by older versions are converted to the smaller format the next time they are queued.
 
 ## Configuration

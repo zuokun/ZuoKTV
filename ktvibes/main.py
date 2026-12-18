@@ -348,21 +348,64 @@ async def websocket(ws: WebSocket):
         await state.broadcast()
 
 
+def pull():
+    """git pull the latest version. Returns (before, after, files changed); raises RuntimeError with a message."""
+    import subprocess
+    def git(*args):
+        # No prompts: run from the TV's Update button there is no terminal to type into.
+        return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                              timeout=180, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    if not (ROOT / ".git").exists():
+        raise RuntimeError(f"{ROOT} is not a git checkout; download the new version from https://github.com/zuokun/ZuoKTV")
+    if git("status", "--porcelain", "--untracked-files=no").stdout.strip():
+        raise RuntimeError(f"{ROOT} has local changes; commit or stash them, then run zuoktv update again.")
+    before = git("rev-parse", "--short", "HEAD").stdout.strip()
+    try:
+        pulled = git("pull", "--ff-only")
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("git pull took too long; check the PC can reach GitHub, then try again.") from None
+    if pulled.returncode:
+        raise RuntimeError(pulled.stderr.strip() or "git pull failed")
+    after = git("rev-parse", "--short", "HEAD").stdout.strip()
+    changed = git("diff", "--name-only", before, after).stdout.split() if before != after else []
+    return before, after, changed
+
 def update():
     """`zuoktv update`: pull the latest version. The next `zuoktv` (uv run) installs any new dependencies."""
+    import sys
+    try:
+        before, after, _ = pull()
+    except RuntimeError as exc:
+        sys.exit(str(exc))
+    print("Already up to date." if before == after else f"Updated {before} -> {after}. Stop ZuoKTV if it is running, then start it again: zuoktv")
+
+@app.post("/api/update")
+async def update_from_tv():
+    """The TV app's "Update PC server": pull the latest version and restart into it. New Python packages need
+    `uv` to install them, which only a restart from the PC's terminal does, so then it asks for that instead."""
+    try:
+        before, after, changed = await asyncio.to_thread(pull)
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    if before == after:
+        return {"status": "current", "message": "The PC already has the latest version."}
+    if {"pyproject.toml", "uv.lock"} & set(changed):
+        return {"status": "restart", "message": f"Updated {before} → {after}. It needs new packages: restart ZuoKTV on the PC (Ctrl+C, then zuoktv)."}
+    asyncio.get_running_loop().call_later(1, restart)
+    return {"status": "restarting", "message": f"Updated {before} → {after}. Restarting the PC server…"}
+
+def restart():
+    """Start this server again with the code just pulled, on the same port, keeping the queue."""
     import subprocess
     import sys
-    git = lambda *args: subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
-    if not (ROOT / ".git").exists():
-        sys.exit(f"{ROOT} is not a git checkout; download the new version from https://github.com/zuokun/ZuoKTV")
-    if git("status", "--porcelain", "--untracked-files=no").stdout.strip():
-        sys.exit(f"{ROOT} has local changes; commit or stash them, then run zuoktv update again.")
-    before = git("rev-parse", "--short", "HEAD").stdout.strip()
-    pulled = git("pull", "--ff-only")
-    if pulled.returncode:
-        sys.exit(pulled.stderr.strip() or "git pull failed")
-    after = git("rev-parse", "--short", "HEAD").stdout.strip()
-    print("Already up to date." if before == after else f"Updated {before} -> {after}. Stop ZuoKTV if it is running, then start it again: zuoktv")
+    state.save()
+    env = {**os.environ, "KTVIBES_RESTARTED": str(PORT)}
+    args = [sys.executable, "-c", "from ktvibes.main import run; run()", *sys.argv[1:]]
+    if os.name == "nt":
+        subprocess.Popen(args, env=env, cwd=ROOT)  # Windows has no real exec: start the new one, then leave
+        os._exit(0)
+    os.chdir(ROOT)
+    os.execve(sys.executable, args, env)
 
 def open_browser():
     """KTVIBES_OPEN_BROWSER=1: the desktop apps set it, having no terminal to read the address from.
@@ -409,6 +452,14 @@ def choose_port():
     the port the phones use, so with one set ZuoKTV stays on its port too."""
     import sys
     fixed = "KTVIBES_PORT" in os.environ or "KTVIBES_REMOTE_URL" in os.environ
+    if os.environ.get("KTVIBES_RESTARTED", "").isdigit():
+        # Restarted by an update from the TV: wait for the old server to let go of its port, then take it again.
+        import time
+        port = int(os.environ.pop("KTVIBES_RESTARTED"))
+        for _ in range(60):
+            if not port_in_use(port):
+                return port
+            time.sleep(0.25)
     def running(port):
         if os.environ.get("KTVIBES_OPEN_BROWSER") == "1":
             import webbrowser

@@ -8,6 +8,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.serialization.json.*
 import okhttp3.*
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.IOException
 import java.net.Inet4Address
@@ -137,6 +138,23 @@ class KtvClient(context: Context, private val scope: CoroutineScope) {
     // ---- media ----
 
     fun videoUrl(id: String) = "${base()}/media/$id/video.mp4"
+
+    /** Settings › Update PC server: the PC pulls the latest version and restarts into it (or says why not). */
+    suspend fun updateServer(): String = withContext(Dispatchers.IO) {
+        val slow = http.newBuilder().readTimeout(200, TimeUnit.SECONDS).build()
+        val request = okhttp3.Request.Builder().url("${base()}/api/update").post(ByteArray(0).toRequestBody()).build()
+        try {
+            slow.newCall(request).execute().use { r ->
+                val body = r.body?.string().orEmpty()
+                val o = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull()
+                when {
+                    r.code == 404 -> "This PC's version has no update button yet. Run zuoktv update on the PC once."
+                    o == null -> "Update failed (HTTP ${r.code})"
+                    else -> (o["message"] ?: o["detail"])?.jsonPrimitive?.content ?: "Update failed (HTTP ${r.code})"
+                }
+            }
+        } catch (e: Exception) { "Couldn't reach the PC: ${e.message}" }
+    }
 
     /** Copy a song's two stems to local storage (a few MB each over Wi-Fi), so playback can seek freely. */
     suspend fun stems(id: String): Pair<File, File> = withContext(Dispatchers.IO) {
