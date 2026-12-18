@@ -117,7 +117,7 @@ jobs:
             try { Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8765/api/state' -TimeoutSec 5 | Out-Null; break }
             catch { if ((Get-Date) -gt $deadline) { throw 'KTVibes did not answer on port 8765 within 10 minutes.' }; Start-Sleep -Seconds 3 }
           }
-          $checks = @{ '/' = 'KTVibes Stage'; '/tv' = 'KTVibes Stage'; '/remote' = 'KTVibes Remote'; '/api/state' = '"upcoming"'; '/api/qr.svg' = '<svg' }
+          $checks = @{ '/' = 'ZuoKTV Stage'; '/tv' = 'ZuoKTV Stage'; '/remote' = 'ZuoKTV Remote'; '/api/state' = '"upcoming"'; '/api/qr.svg' = '<svg' }
           foreach ($path in $checks.Keys) {
             $page = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:8765$path" -TimeoutSec 30
             if ($page.StatusCode -ne 200 -or -not $page.Content.Contains($checks[$path])) { throw "$path did not return what it should." }
