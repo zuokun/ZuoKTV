@@ -224,10 +224,14 @@ fun StageScreen(client: KtvClient, stage: Stage, settingsOpen: Boolean = false) 
             val introEnd = if (sheet.firstLine >= 0) minOf(12.0, sheet.startOf(sheet.firstLine) - Sheet.COUNT_IN - 0.5) else 8.0
             val intro by remember(sheet) { derivedStateOf { introEnd >= 3 && time.doubleValue < introEnd } }
             AnimatedVisibility(intro, enter = fadeIn(), exit = fadeOut(tween(600)), modifier = Modifier.align(Alignment.Center)) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // The opening title card: a box about a third of the screen wide, the title wrapping on top, the singer below.
+                Column(Modifier.widthIn(max = 380.dp).padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (classic) current.number?.let { Lcd(it.toString(), 28) }
-                    Text(current.title, style = TextStyle(fontSize = 53.sp, fontWeight = FontWeight.Bold, color = Ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(if (classic) "원곡 ${current.artist}" else current.artist, style = TextStyle(fontSize = 21.sp, color = Muted))
+                    Text(current.title, style = TextStyle(fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, color = Ink,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(if (classic) "원곡 ${current.artist}" else current.artist, style = TextStyle(fontSize = 21.sp, color = Muted,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     current.event?.let { EventTag(it, Modifier.padding(top = 10.dp), big = true) }
                 }
             }
