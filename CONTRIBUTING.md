@@ -1,18 +1,18 @@
 # Contributing
 
-Thanks for wanting to help. KTVibes is a small home karaoke app, and small changes are the easiest ones to review and merge.
+Thanks for wanting to help. ZuoKTV is a small home karaoke app, and small changes are the easiest ones to review and merge.
 
 ## Set up and try it
 
 ```bash
 uv sync
 uv run pytest        # about 5 s; .venv/bin/python -m pytest -q works too
-uv run ktvibes
+uv run zuoktv
 ```
 
 Without an NVIDIA GPU, add `--no-group cu128 --group cpu` to `uv sync` and every `uv run` to skip several GB of CUDA libraries.
 
-Open `http://localhost:8765` for the TV and `http://localhost:8765/remote` for the phone remote (or the port `ktvibes` prints, if 8765 was taken). You need `ffmpeg` and Node.js 22+ on your PATH; the [README](README.md#install) has the details. The frontend is served straight from `static/`, so reload the page to see an edit.
+Open `http://localhost:8765` for the TV and `http://localhost:8765/remote` for the phone remote (or the port `zuoktv` prints, if 8765 was taken). You need `ffmpeg` and Node.js 22+ on your PATH; the [README](README.md#install) has the details. The frontend is served straight from `static/`, so reload the page to see an edit.
 
 ## Making a change
 

@@ -89,7 +89,7 @@ def download(video_id: str, directory: Path, progress=None) -> dict:
 VIDEO_HEIGHT = int(os.environ.get("KTVIBES_VIDEO_HEIGHT", 720))
 BOT_CHECK = re.compile(r"confirm you.re not a bot", re.I)
 BOT_HELP = ("YouTube wants this computer to prove it isn't a bot (it happens after many downloads). "
-            "Wait a while and Retry, or let KTVibes use your browser's YouTube login: see KTVIBES_COOKIES_FROM_BROWSER in the README.")
+            "Wait a while and Retry, or let ZuoKTV use your browser's YouTube login: see KTVIBES_COOKIES_FROM_BROWSER in the README.")
 
 def explain(error: Exception) -> str:
     """A yt-dlp error in words a host can act on."""

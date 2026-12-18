@@ -274,9 +274,9 @@ private fun buildAnnotated(a: String, b: String) = androidx.compose.ui.text.buil
 private fun Connecting(link: Link, server: String) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Connecting to KTVibes", style = TextStyle(fontSize = 31.sp, fontWeight = FontWeight.Bold, color = Ink))
+            Text("Connecting to your PC", style = TextStyle(fontSize = 31.sp, fontWeight = FontWeight.Bold, color = Ink))
             Text(server, style = TextStyle(fontSize = 15.sp, color = Lime), modifier = Modifier.padding(8.dp))
-            Text(if (link == Link.LOST) "Can’t reach the PC yet. Is KTVibes running there?" else "Press Back or Menu for settings",
+            Text(if (link == Link.LOST) "Can’t reach the PC yet. Is ZuoKTV running there?" else "Press Back or Menu for settings",
                 style = TextStyle(fontSize = 13.sp, color = Muted))
         }
     }

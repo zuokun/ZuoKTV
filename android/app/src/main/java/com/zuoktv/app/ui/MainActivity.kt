@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.put
 
 /**
- * The TV app: a native screen for a KTVibes server running on a PC. The PC downloads songs, removes vocals and
+ * The TV app: a native screen for a ZuoKTV server running on a PC. The PC downloads songs, removes vocals and
  * times the lyrics; this app plays the stems and video and draws the lyrics, and phones use the PC's remote page.
  *
  * Remote keys: OK / Play-Pause pauses, ▶ steps the vocals 100% → 50% → 0%, ◀ cycles the pronunciation guide, ▲/▼ change

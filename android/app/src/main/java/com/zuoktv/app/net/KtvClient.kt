@@ -20,7 +20,7 @@ enum class Link { IDLE, CONNECTING, CONNECTED, LOST, TAKEN_OVER }
 data class TvEvent(val type: String, val value: String)
 
 /**
- * The TV's connection to a KTVibes server on the PC: it joins the WebSocket as role=tv (the player), gets every
+ * The TV's connection to a ZuoKTV server on the PC: it joins the WebSocket as role=tv (the player), gets every
  * state broadcast, and sends back progress, "ended", and its own settings, as static/tv.js does in a browser.
  */
 class KtvClient(context: Context, private val scope: CoroutineScope) {
@@ -178,7 +178,7 @@ class KtvClient(context: Context, private val scope: CoroutineScope) {
     }
 
     companion object {
-        /** Find KTVibes servers on this network: ask every address of the local /24 on ports 8765-8767. */
+        /** Find ZuoKTV servers on this network: ask every address of the local /24 on ports 8765-8767. */
         suspend fun discover(): List<String> = coroutineScope {
             val client = OkHttpClient.Builder().connectTimeout(700, TimeUnit.MILLISECONDS).readTimeout(1500, TimeUnit.MILLISECONDS).build()
             val prefixes = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty().filter { it.isUp && !it.isLoopback }

@@ -23,7 +23,8 @@ dependencies = [
 ]
 
 [project.scripts]
-ktvibes = "ktvibes.main:run"
+zuoktv = "ktvibes.main:run"
+ktvibes = "ktvibes.main:run"  # the original name, kept so existing launchers still work
 
 [build-system]
 requires = ["hatchling"]

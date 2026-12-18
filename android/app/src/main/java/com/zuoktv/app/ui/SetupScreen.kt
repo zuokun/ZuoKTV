@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zuoktv.app.net.KtvClient
 
-/** First run (or Settings): find the PC running KTVibes on this network, or type its address. */
+/** First run (or Settings): find the PC running ZuoKTV on this network, or type its address. */
 @Composable
 fun SetupScreen(current: String?, onPick: (String) -> Unit, onCancel: (() -> Unit)?) {
     var found by remember { mutableStateOf<List<String>?>(null) }
@@ -37,18 +37,18 @@ fun SetupScreen(current: String?, onPick: (String) -> Unit, onCancel: (() -> Uni
     Box(Modifier.fillMaxSize().background(Color(0xFF111313)), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 900.dp).padding(40.dp)) {
             Text("Connect to your PC", style = TextStyle(fontSize = 52.sp, fontWeight = FontWeight.Bold, color = Ink))
-            Text("Start KTVibes on the PC (it prepares the songs), then pick it here. Phones keep using the PC's remote page.",
+            Text("Start ZuoKTV on the PC (it prepares the songs), then pick it here. Phones keep using the PC's remote page.",
                 style = TextStyle(fontSize = 20.sp, color = Muted), modifier = Modifier.padding(top = 10.dp, bottom = 30.dp))
             val list = found
             when {
                 list == null -> Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(color = Lime, modifier = Modifier.size(28.dp))
-                    Text("  Looking for KTVibes on this network…", style = TextStyle(fontSize = 22.sp, color = Ink))
+                    Text("  Looking for ZuoKTV on this network…", style = TextStyle(fontSize = 22.sp, color = Ink))
                 }
-                list.isEmpty() -> Text("No KTVibes server found. Check it is running on the PC and that Windows Firewall allows it, or type its address below.",
+                list.isEmpty() -> Text("No ZuoKTV server found. Check it is running on the PC and that Windows Firewall allows it, or type its address below.",
                     style = TextStyle(fontSize = 20.sp, color = Color(0xFFFFD2CC)))
                 else -> list.forEachIndexed { n, host ->
-                    TvButton("KTVibes at $host", Modifier.padding(vertical = 6.dp).then(if (n == 0) Modifier.focusRequester(first) else Modifier)) { onPick(host) }
+                    TvButton("PC at $host", Modifier.padding(vertical = 6.dp).then(if (n == 0) Modifier.focusRequester(first) else Modifier)) { onPick(host) }
                 }
             }
             Spacer(Modifier.height(30.dp))

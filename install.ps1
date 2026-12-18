@@ -1,8 +1,9 @@
-# KTVibes installer for Windows (PowerShell):
+# ZuoKTV installer for Windows (PowerShell):
 # In PowerShell:
 #   irm https://raw.githubusercontent.com/zuokun/ZuoKTV/main/install.ps1 | iex
-# Installs missing tools with winget, clones (or updates) KTVibes into ~\KTVibes, installs its
-# Python dependencies, and adds a `ktvibes` command.
+# Installs missing tools with winget, clones (or updates) ZuoKTV into ~\KTVibes (the folder keeps its
+# original name so existing installs update in place), installs its Python dependencies, and adds a
+# `zuoktv` command (and the old `ktvibes` name).
 $ErrorActionPreference = "Stop"
 # External programs don't throw on failure; stop on a non-zero exit code.
 function Check($what) { if ($LASTEXITCODE -ne 0) { throw "$what failed (exit code $LASTEXITCODE)" } }
@@ -37,10 +38,10 @@ Push-Location $dir; uv sync @groups; $synced = $LASTEXITCODE; Pop-Location
 if ($synced -ne 0) { throw "uv sync failed (exit code $synced)" }
 $bin = Join-Path $HOME ".local\bin"
 New-Item -ItemType Directory -Force $bin | Out-Null
-Set-Content (Join-Path $bin "ktvibes.cmd") "@echo off`r`nsetlocal`r`ncd /d `"$dir`" && uv run $($groups -join " ") ktvibes %*"
+foreach ($name in @("zuoktv", "ktvibes")) { Set-Content (Join-Path $bin "$name.cmd") "@echo off`r`nsetlocal`r`ncd /d `"$dir`" && uv run $($groups -join " ") zuoktv %*" }
 $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
 if ($userPath -notlike "*$bin*") { [Environment]::SetEnvironmentVariable("Path", "$userPath;$bin", "User") }
 $missing = @("ffmpeg", "ffprobe", "node") | Where-Object { -not (Get-Command $_ -ErrorAction SilentlyContinue) }
-if ($missing) { Write-Warning "Not on PATH yet: $($missing -join ', '). Open a NEW terminal before running ktvibes." }
+if ($missing) { Write-Warning "Not on PATH yet: $($missing -join ', '). Open a NEW terminal before running zuoktv." }
 if ($missing -contains "node") { Write-Warning "If Node.js is still missing in a new terminal, install the LTS version from https://nodejs.org" }
-Write-Host "`nInstalled. Open a new terminal, run: ktvibes   then open the TV address it prints (usually http://localhost:8765)"
+Write-Host "`nInstalled. Open a new terminal, run: zuoktv   then open the TV address it prints (usually http://localhost:8765)"

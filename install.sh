@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# KTVibes installer for Linux and macOS:
+# ZuoKTV installer for Linux and macOS:
 #   curl -LsSf https://raw.githubusercontent.com/zuokun/ZuoKTV/main/install.sh | bash
-# Installs uv if needed, clones (or updates) KTVibes into ~/KTVibes, installs its Python
-# dependencies, and adds a `ktvibes` command to ~/.local/bin.
+# Installs uv if needed, clones (or updates) ZuoKTV into ~/KTVibes (the folder keeps its original name so
+# existing installs update in place), installs its Python dependencies, and adds a `zuoktv` command
+# (and the old `ktvibes` name) to ~/.local/bin.
 set -euo pipefail
 DIR="${KTVIBES_DIR:-$HOME/KTVibes}"
 missing=()
 for tool in git ffmpeg node; do command -v "$tool" >/dev/null || missing+=("$tool"); done
 if command -v node >/dev/null && (( $(node -p 'process.versions.node.split(".")[0]') < 22 )); then
-  echo "Node.js $(node --version) is too old; KTVibes needs 22+ (https://nodejs.org or nvm)."; exit 1
+  echo "Node.js $(node --version) is too old; ZuoKTV needs 22+ (https://nodejs.org or nvm)."; exit 1
 fi
 if ((${#missing[@]})); then
   echo "Missing: ${missing[*]}"
@@ -31,11 +32,13 @@ groups="--no-dev"
 if [[ $torch == cpu ]]; then groups="--no-dev --no-group cu128 --group cpu"; echo "Installing the CPU build of PyTorch, without the CUDA libraries."; fi
 (cd "$DIR" && uv sync $groups)
 mkdir -p "$HOME/.local/bin"
-cat > "$HOME/.local/bin/ktvibes" <<LAUNCHER
+for name in zuoktv ktvibes; do
+  cat > "$HOME/.local/bin/$name" <<LAUNCHER
 #!/usr/bin/env bash
-cd "$DIR" && exec uv run $groups ktvibes "\$@"
+cd "$DIR" && exec uv run $groups zuoktv "\$@"
 LAUNCHER
-chmod +x "$HOME/.local/bin/ktvibes"
+  chmod +x "$HOME/.local/bin/$name"
+done
 echo
-echo "Installed. Run: ktvibes   then open the TV address it prints (usually http://localhost:8765) on the TV computer."
-case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "(Add ~/.local/bin to your PATH, or run $HOME/.local/bin/ktvibes)";; esac
+echo "Installed. Run: zuoktv   then open the TV address it prints (usually http://localhost:8765) on the TV computer."
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "(Add ~/.local/bin to your PATH, or run $HOME/.local/bin/zuoktv)";; esac

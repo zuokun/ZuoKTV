@@ -74,7 +74,7 @@ private fun JsonObject.d(k: String) = (this[k] as? JsonPrimitive)?.doubleOrNull
 private fun JsonObject.i(k: String) = (this[k] as? JsonPrimitive)?.intOrNull
 private fun JsonObject.b(k: String) = (this[k] as? JsonPrimitive)?.booleanOrNull
 
-/** A queue entry, as the KTVibes server sends it. [lyrics] is null when the message left them out. */
+/** A queue entry, as the ZuoKTV server sends it. [lyrics] is null when the message left them out. */
 data class Item(
     val key: String, val id: String, val artist: String, val title: String, val status: String, val duration: Double,
     val error: String?, val step: String?, val progress: Double?, val video: Boolean, val musicEnd: Double?, val gain: Double,

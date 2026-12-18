@@ -45,7 +45,7 @@ def build() -> str:
             digest.update(path.name.encode() + path.read_bytes())
     return digest.hexdigest()[:12]
 
-app = FastAPI(title="KTVibes", lifespan=lifespan)
+app = FastAPI(title="ZuoKTV", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 @app.middleware("http")
@@ -318,25 +318,25 @@ async def websocket(ws: WebSocket):
 
 
 def update():
-    """`ktvibes update`: pull the latest version. The next `ktvibes` (uv run) installs any new dependencies."""
+    """`zuoktv update`: pull the latest version. The next `zuoktv` (uv run) installs any new dependencies."""
     import subprocess
     import sys
     git = lambda *args: subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
     if not (ROOT / ".git").exists():
         sys.exit(f"{ROOT} is not a git checkout; download the new version from https://github.com/zuokun/ZuoKTV")
     if git("status", "--porcelain", "--untracked-files=no").stdout.strip():
-        sys.exit(f"{ROOT} has local changes; commit or stash them, then run ktvibes update again.")
+        sys.exit(f"{ROOT} has local changes; commit or stash them, then run zuoktv update again.")
     before = git("rev-parse", "--short", "HEAD").stdout.strip()
     pulled = git("pull", "--ff-only")
     if pulled.returncode:
         sys.exit(pulled.stderr.strip() or "git pull failed")
     after = git("rev-parse", "--short", "HEAD").stdout.strip()
-    print("Already up to date." if before == after else f"Updated {before} -> {after}. Stop KTVibes if it is running, then start it again: ktvibes")
+    print("Already up to date." if before == after else f"Updated {before} -> {after}. Stop ZuoKTV if it is running, then start it again: zuoktv")
 
 def open_browser():
     """KTVIBES_OPEN_BROWSER=1: the desktop apps set it, having no terminal to read the address from.
-    Waits until KTVibes itself answers, however long a large song cache takes to load. Another program
-    on the port doesn't count: KTVibes then can't listen and exits, and this daemon thread goes with it."""
+    Waits until ZuoKTV itself answers, however long a large song cache takes to load. Another program
+    on the port doesn't count: ZuoKTV then can't listen and exits, and this daemon thread goes with it."""
     import time
     import webbrowser
     while not is_ktvibes(PORT):
@@ -345,7 +345,7 @@ def open_browser():
 
 def port_in_use(port):
     """Whether anything answers on this port. Checks IPv6 too: a browser may try localhost as ::1
-    first and reach another program there, though KTVibes itself listens on IPv4. The short timeout
+    first and reach another program there, though ZuoKTV itself listens on IPv4. The short timeout
     matters on Windows, which retries a refused localhost connection for about 2 s."""
     for host in ("127.0.0.1", "::1"):
         try:
@@ -356,8 +356,8 @@ def port_in_use(port):
     return False
 
 def is_ktvibes(port):
-    """True if KTVibes answers on this port, False if something else does, None if nothing answers
-    in time (a busy KTVibes, or a program that waits for the client to speak first). Ignores
+    """True if ZuoKTV answers on this port, False if something else does, None if nothing answers
+    in time (a busy ZuoKTV, or a program that waits for the client to speak first). Ignores
     http_proxy, which would otherwise take 127.0.0.1 too."""
     import urllib.request
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -373,18 +373,18 @@ def is_ktvibes(port):
 PORT_FILE = "server-port"  # in the cache: the port the server using that cache last listened on
 
 def choose_port():
-    """KTVIBES_PORT if set, otherwise the first free port from 8765. Exits if KTVibes already runs
+    """KTVIBES_PORT if set, otherwise the first free port from 8765. Exits if ZuoKTV already runs
     on this cache: two servers would share it and fight over the queue. A KTVIBES_REMOTE_URL names
-    the port the phones use, so with one set KTVibes stays on its port too."""
+    the port the phones use, so with one set ZuoKTV stays on its port too."""
     import sys
     fixed = "KTVIBES_PORT" in os.environ or "KTVIBES_REMOTE_URL" in os.environ
     def running(port):
         if os.environ.get("KTVIBES_OPEN_BROWSER") == "1":
             import webbrowser
             webbrowser.open(f"http://127.0.0.1:{port}")
-        sys.exit(f"KTVibes is already running: open http://localhost:{port}")
+        sys.exit(f"ZuoKTV is already running: open http://localhost:{port}")
     # The port this cache's server last used comes first: it may sit past a port freed since it started.
-    # A slow answer there counts as KTVibes, busy preparing a song, rather than another program.
+    # A slow answer there counts as ZuoKTV, busy preparing a song, rather than another program.
     with suppress(OSError, ValueError):
         last = int((CACHE / PORT_FILE).read_text())
         if port_in_use(last) and is_ktvibes(last) is not False:
@@ -403,7 +403,7 @@ def choose_port():
     sys.exit(f"Ports {PORT}-{PORT + 19} are all in use. Set KTVIBES_PORT to a free port.")
 
 def run():
-    """`uv run ktvibes`: one process only, since queue state and the model live in memory."""
+    """`uv run zuoktv`: one process only, since queue state and the model live in memory."""
     import sys
     if sys.argv[1:] == ["update"]:
         return update()
@@ -419,6 +419,6 @@ def run():
     if missing := worker.missing_tools():
         # Common right after installing: the terminal predates the install and has a stale PATH.
         print(f"WARNING: {', '.join(missing)} not found on PATH. Songs can't be prepared until it is installed.\n"
-              "If you just installed it, open a new terminal and run ktvibes again.", flush=True)
+              "If you just installed it, open a new terminal and run zuoktv again.", flush=True)
     print(f"TV: http://localhost:{PORT}\nPhone remote: {remote_url()}", flush=True)
     uvicorn.run(app, host="0.0.0.0", port=PORT)

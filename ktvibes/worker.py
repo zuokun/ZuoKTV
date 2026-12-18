@@ -34,7 +34,7 @@ def reporter(state, item, step):
     return report
 
 def missing_tools() -> list[str]:
-    """External programs KTVibes needs on PATH: ffmpeg/ffprobe for media, Node.js for YouTube extraction."""
+    """External programs ZuoKTV needs on PATH: ffmpeg/ffprobe for media, Node.js for YouTube extraction."""
     import shutil
     return [name for name, exe in (("ffmpeg", "ffmpeg"), ("ffprobe", "ffprobe"), ("Node.js", "node")) if not shutil.which(exe)]
 
@@ -225,6 +225,6 @@ async def run(state, cache: Path):
             item["status"] = "error"
             missing = missing_tools()
             # A missing ffmpeg or Node.js surfaces as an obscure "WinError 2"; say what to fix instead.
-            item["error"] = f"{' and '.join(missing)} not found. Install, open a new terminal, restart KTVibes, then Retry." if missing else youtube.explain(exc)
+            item["error"] = f"{' and '.join(missing)} not found. Install, open a new terminal, restart ZuoKTV, then Retry." if missing else youtube.explain(exc)
             state.promote()
         await state.broadcast()

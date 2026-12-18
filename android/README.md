@@ -1,15 +1,15 @@
 # ZuoKTV for Android TV
 
-A native TV app for KTVibes. The **PC keeps doing the heavy work** (YouTube downloads, vocal removal on the GPU, lyrics and timing). The TV app is the screen: it plays the song, shows the music video, and draws the lyrics with the KTV wipe and pronunciation guides. Phones keep using the PC's remote page (scan the QR code on the TV).
+A native TV app for ZuoKTV. The **PC keeps doing the heavy work** (YouTube downloads, vocal removal on the GPU, lyrics and timing). The TV app is the screen: it plays the song, shows the music video, and draws the lyrics with the KTV wipe and pronunciation guides. Phones keep using the PC's remote page (scan the QR code on the TV).
 
 ## Install on an NVIDIA Shield
 
-1. On the PC, start KTVibes as usual (`ktvibes`). Allow it through the firewall if Windows asks.
+1. On the PC, start ZuoKTV as usual (`zuoktv`). Allow it through the firewall if Windows asks.
 2. On the Shield, turn on sideloading: **Settings > Device Preferences > About**, select **Build** 7 times to unlock developer options. Then go to **Settings > Device Preferences > Security & restrictions > Unknown sources** and allow **Downloader**.
 3. Install **Downloader** (by AFTVnews) from the Play Store, open it and enter:
    `https://github.com/zuokun/ZuoKTV/releases/download/android-latest/ZuoKTV.apk`
    Choose **Install**.
-4. Open **ZuoKTV** from the home screen. It searches the network for the PC; pick it, or type the address KTVibes printed (for example `192.168.1.20:8765`).
+4. Open **ZuoKTV** from the home screen. It searches the network for the PC; pick it, or type the address ZuoKTV printed (for example `192.168.1.20:8765`).
 
 Updating: press Back for settings and choose **Update app**. The first time, Android asks you to allow ZuoKTV to install apps; allow it and press **Update app** again. You can also install the new APK with Downloader as above; it installs over the old one and keeps your settings.
 

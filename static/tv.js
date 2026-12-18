@@ -506,7 +506,7 @@ $('open-remote').onclick=async()=>{
   if('documentPictureInPicture' in window){
    // Phone-sized; preferInitialWindowPlacement stops Chrome reusing the size the window was last dragged to.
    remoteWindow=await documentPictureInPicture.requestWindow({width:390,height:Math.min(844,screen.availHeight-80),preferInitialWindowPlacement:true});
-   const frame=remoteWindow.document.createElement('iframe');frame.src='/remote';frame.title='KTVibes remote';
+   const frame=remoteWindow.document.createElement('iframe');frame.src='/remote';frame.title='ZuoKTV remote';
    frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0';
    remoteWindow.document.body.style.cssText='margin:0;background:#111313';remoteWindow.document.body.append(frame);
    remoteWindow.addEventListener('pagehide',()=>{remoteWindow=null;});

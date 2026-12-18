@@ -1,4 +1,4 @@
-# How KTVibes works
+# How ZuoKTV works
 
 ## Running on different hardware
 
@@ -11,7 +11,7 @@ No NVIDIA driver is needed. On macOS, `uv sync` installs the standard PyTorch 2.
 ```bash
 uv sync
 uv run python -c "import torch; print(torch.__version__, torch.backends.mps.is_available())"
-uv run ktvibes
+uv run zuoktv
 ```
 
 uv's standalone Python on macOS has no CA bundle, so `ktvibes/__init__.py` sets `SSL_CERT_FILE` to certifi's bundle for model and NLTK downloads. Measured on an M1 Pro: separating a 6:00 song took 33.6 s with the model loaded, or 48.5 s on the first run, which also loads the model (the 80 MB weights were downloaded in that same run).
@@ -24,7 +24,7 @@ Demucs `htdemucs` loads once, runs on CUDA in a background thread, and sums the 
 
 [LRCLIB](https://lrclib.net/docs) supplies synced lyrics through `/api/get` and a `/api/search` fallback. Candidates must be within three seconds of the actual audio duration. Chinese and Korean lyrics use the same lookup and timing path; coverage depends on LRCLIB. Lyric lookup also tries each part of a bilingual name. `아이유(IU)` searches `아이유` and `IU`, and `周杰倫 Jay Chou` / `安靜 Silence` searches `周杰倫` + `安靜`. An empty lyric result is not cached, so the next preparation of that song looks it up again. a bare `아이유` still misses because LRCLIB files IU under the Latin name.
 
-The TV highlights lyrics KTV-style: Chinese, Japanese, and Korean lines fill one character at a time; other scripts fill one word at a time. Enhanced LRC `<mm:ss.xx>` word stamps are used when present. LRCLIB records are usually line-timed. KTVibes times each character or word by forced alignment. torchaudio's multilingual MMS aligner, running on the GPU, matches the romanized line (pinyin, Korean romanization, or plain English letters) against the separated vocals within that line's window. Word starts are moved 0.1 s earlier because the aligner marks words slightly late. If the aligner's mean confidence for a line is below 0.2, that line uses a vocal-energy estimate instead: the line is spread across the frames where the vocals are audible.
+The TV highlights lyrics KTV-style: Chinese, Japanese, and Korean lines fill one character at a time; other scripts fill one word at a time. Enhanced LRC `<mm:ss.xx>` word stamps are used when present. LRCLIB records are usually line-timed. ZuoKTV times each character or word by forced alignment. torchaudio's multilingual MMS aligner, running on the GPU, matches the romanized line (pinyin, Korean romanization, or plain English letters) against the separated vocals within that line's window. Word starts are moved 0.1 s earlier because the aligner marks words slightly late. If the aligner's mean confidence for a line is below 0.2, that line uses a vocal-energy estimate instead: the line is spread across the frames where the vocals are audible.
 
 Measured against APT. (Rosé and Bruno Mars), the only LRCLIB record found with real per-word timestamps (89 word starts): mean error 0.094 s with alignment versus 0.167 s with the energy estimate. Median error was 0.045 s versus 0.096 s, and 83% versus 64% of word starts were within 0.15 s. The 0.1 s lead and 0.2 confidence cutoff were chosen on that same song, so these numbers are optimistic. Chinese and Korean have no answer key; on cached songs, 57–100% of lines passed the confidence check. Long held notes remain the weak spot: a held first word can squeeze the next word early. The first run downloads the 1.18 GB aligner model; aligning takes 1–5 s per song.
 
