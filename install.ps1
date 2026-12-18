@@ -1,6 +1,6 @@
 # KTVibes installer for Windows (PowerShell):
 # In PowerShell:
-#   irm https://raw.githubusercontent.com/andyleenz/KTVibes/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/zuokun/ZuoKTV/main/install.ps1 | iex
 # Installs missing tools with winget, clones (or updates) KTVibes into ~\KTVibes, installs its
 # Python dependencies, and adds a `ktvibes` command.
 $ErrorActionPreference = "Stop"
@@ -22,7 +22,7 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
     Write-Host "winget exit code for Node.js: $LASTEXITCODE"
     Refresh
 }
-if (Test-Path (Join-Path $dir ".git")) { git -C $dir pull --ff-only; Check "git pull" } else { git clone https://github.com/andyleenz/KTVibes.git $dir; Check "git clone" }
+if (Test-Path (Join-Path $dir ".git")) { git -C $dir remote set-url origin https://github.com/zuokun/ZuoKTV.git; git -C $dir pull --ff-only; Check "git pull" } else { git clone https://github.com/zuokun/ZuoKTV.git $dir; Check "git clone" }
 # PyTorch with CUDA is several GB; only an NVIDIA GPU uses it. $env:KTVIBES_TORCH = cpu or cu128 overrides; auto detects.
 $torch = if ($env:KTVIBES_TORCH) { $env:KTVIBES_TORCH.ToLower() } else { "auto" }
 if ($torch -notin @("cpu", "cu128", "auto")) { throw "KTVIBES_TORCH must be cpu, cu128 or auto, not $env:KTVIBES_TORCH." }

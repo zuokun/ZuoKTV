@@ -323,7 +323,7 @@ def update():
     import sys
     git = lambda *args: subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
     if not (ROOT / ".git").exists():
-        sys.exit(f"{ROOT} is not a git checkout; download the new version from https://github.com/andyleenz/KTVibes")
+        sys.exit(f"{ROOT} is not a git checkout; download the new version from https://github.com/zuokun/ZuoKTV")
     if git("status", "--porcelain", "--untracked-files=no").stdout.strip():
         sys.exit(f"{ROOT} has local changes; commit or stash them, then run ktvibes update again.")
     before = git("rev-parse", "--short", "HEAD").stdout.strip()

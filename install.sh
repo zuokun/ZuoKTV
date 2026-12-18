@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # KTVibes installer for Linux and macOS:
-#   curl -LsSf https://raw.githubusercontent.com/andyleenz/KTVibes/main/install.sh | bash
+#   curl -LsSf https://raw.githubusercontent.com/zuokun/ZuoKTV/main/install.sh | bash
 # Installs uv if needed, clones (or updates) KTVibes into ~/KTVibes, installs its Python
 # dependencies, and adds a `ktvibes` command to ~/.local/bin.
 set -euo pipefail
@@ -20,7 +20,7 @@ if ! command -v uv >/dev/null; then
   curl -LsSf https://astral.sh/uv/install.sh | sh
   export PATH="${UV_INSTALL_DIR:-${XDG_BIN_HOME:-$HOME/.local/bin}}:$HOME/.local/bin:$PATH"
 fi
-if [[ -d "$DIR/.git" ]]; then git -C "$DIR" pull --ff-only; else git clone https://github.com/andyleenz/KTVibes.git "$DIR"; fi
+if [[ -d "$DIR/.git" ]]; then git -C "$DIR" remote set-url origin https://github.com/zuokun/ZuoKTV.git && git -C "$DIR" pull --ff-only; else git clone https://github.com/zuokun/ZuoKTV.git "$DIR"; fi
 # PyTorch with CUDA is several GB; only an NVIDIA GPU uses it. KTVIBES_TORCH=cpu or cu128 overrides; auto detects.
 torch="$(printf '%s' "${KTVIBES_TORCH:-auto}" | tr '[:upper:]' '[:lower:]')"
 case $torch in cpu | cu128 | auto) ;; *) echo "KTVIBES_TORCH must be cpu, cu128 or auto, not $KTVIBES_TORCH."; exit 1;; esac
