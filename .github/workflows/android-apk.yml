@@ -1,0 +1,44 @@
+name: Android TV app
+
+# Builds the native TV app (android/) and publishes the APK as the "android-latest" release,
+# so the TV can always download it from the same address.
+on:
+  push:
+    paths: ["android/**", ".github/workflows/android-apk.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build and test
+        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
+      - name: Name the APK
+        run: cp app/build/outputs/apk/release/app-release.apk ZuoKTV.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZuoKTV-apk
+          path: android/ZuoKTV.apk
+      - name: Publish to the android-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="Built from ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. Install on the TV from https://github.com/${GITHUB_REPOSITORY}/releases/download/android-latest/ZuoKTV.apk"
+          if gh release view android-latest >/dev/null 2>&1; then
+            gh release upload android-latest ZuoKTV.apk --clobber
+            gh release edit android-latest --notes "$notes"
+          else
+            gh release create android-latest ZuoKTV.apk --title "ZuoKTV for Android TV" --notes "$notes" --prerelease
+          fi
