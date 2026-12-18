@@ -79,12 +79,15 @@ data class Item(
     val key: String, val id: String, val artist: String, val title: String, val status: String, val duration: Double,
     val error: String?, val step: String?, val progress: Double?, val video: Boolean, val musicEnd: Double?, val gain: Double,
     val number: Int?, val lyricsRev: Int, val lyrics: List<Line>?,
+    /** A live performance or event the server found in the YouTube title: "Live", "2023 跨年演唱會". */
+    val event: String? = null,
 ) {
     companion object {
         fun fromJson(o: JsonObject) = Item(
             o.s("key") ?: "", o.s("id") ?: "", Names.clean(o.s("artist") ?: ""), Names.clean(o.s("title") ?: ""), o.s("status") ?: "queued", o.d("duration") ?: 0.0,
             o.s("error"), o.s("step"), o.d("progress"), o.b("video") ?: false, o.d("music_end"), o.d("gain") ?: 1.0, o.i("number"),
             o.i("lyrics_rev") ?: 0, (o["lyrics"] as? JsonArray)?.map { Line.fromJson(it.jsonObject) },
+            o.s("event")?.trim()?.takeIf { it.isNotEmpty() },
         )
     }
 }

@@ -1,6 +1,6 @@
 import unittest
 
-from ktvibes.names import tidy_song
+from ktvibes.names import event, tidy_song
 
 
 class TidyNamesTests(unittest.TestCase):
@@ -25,6 +25,25 @@ class TidyNamesTests(unittest.TestCase):
                      ("卓文萱 Genie Chuo&曹格 Gary Chaw", "梁山伯與茱麗葉"), ("Queen", "Bohemian Rhapsody")]:
             with self.subTest(pair=pair):
                 self.assertEqual(tidy_song(*pair), pair)
+
+
+class EventTests(unittest.TestCase):
+    def test_live_performances_and_events_are_found(self):
+        cases = {
+            ("【告五人】《唯一》温暖治愈感动全场｜永远22! 2023 bilibili毕业歌会", "告五人", "唯一"): "2023 bilibili毕业歌会",
+            ("周杰倫 Jay Chou【晴天 Sunny Day】(Live)", "周杰倫 Jay Chou", "晴天 Sunny Day"): "Live",
+            ("Adele - Hello (Live at the NRJ Awards)", "Adele", "Hello"): "Live at the NRJ Awards",
+            ("林俊傑 - 江南 JJ20 世界巡迴演唱會 現場版", "林俊傑", "江南"): "JJ20 世界巡迴演唱會 現場版",
+            ("One Direction - Live While We're Young (Official Video)", "One Direction", "Live While We're Young"): None,
+            ("Queen - Bohemian Rhapsody (Official Video Remastered)", "Queen", "Bohemian Rhapsody"): None,
+        }
+        for (raw, artist, title), expected in cases.items():
+            with self.subTest(raw=raw):
+                self.assertEqual(event(raw, artist, title), expected)
+
+    def test_the_event_leaves_the_song_name(self):
+        self.assertEqual(tidy_song("林俊傑", "江南 JJ20 世界巡迴演唱會 現場版"), ("林俊傑", "江南"))
+        self.assertEqual(tidy_song("Coldplay", "Fix You (Live in São Paulo)"), ("Coldplay", "Fix You"))
 
 
 if __name__ == "__main__":

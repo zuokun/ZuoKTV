@@ -228,11 +228,14 @@ fun StageScreen(client: KtvClient, stage: Stage, settingsOpen: Boolean = false) 
                     if (classic) current.number?.let { Lcd(it.toString(), 28) }
                     Text(current.title, style = TextStyle(fontSize = 53.sp, fontWeight = FontWeight.Bold, color = Ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(if (classic) "원곡 ${current.artist}" else current.artist, style = TextStyle(fontSize = 21.sp, color = Muted))
+                    current.event?.let { EventTag(it, Modifier.padding(top = 10.dp), big = true) }
                 }
             }
-            if (!classic && !intro) Column(Modifier.align(Alignment.TopStart).padding(edge)) {
-                Text(current.artist.uppercase(), style = TextStyle(fontSize = 12.sp, letterSpacing = 2.sp, color = Lime, fontWeight = FontWeight.Bold))
-                Text(current.title, style = TextStyle(fontSize = 22.sp, color = Ink.copy(alpha = 0.85f)))
+            if (!classic && !intro) Column(Modifier.align(Alignment.TopStart).padding(edge).widthIn(max = 420.dp)) {
+                Text(current.artist.uppercase(), style = TextStyle(fontSize = 12.sp, letterSpacing = 2.sp, color = Lime, fontWeight = FontWeight.Bold),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(current.title, style = TextStyle(fontSize = 22.sp, color = Ink.copy(alpha = 0.85f)), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                current.event?.let { EventTag(it, Modifier.padding(top = 6.dp)) }
             }
             val lyricsWidth = minOf(w * 0.9f, maxOf(w * 0.57f, 550.dp))
             Box(Modifier.align(if (hasVideo) Alignment.BottomCenter else Alignment.Center).padding(bottom = if (hasVideo) 76.dp else 0.dp).width(lyricsWidth)) {
@@ -284,6 +287,17 @@ private fun Connecting(link: Link, server: String) {
             Text(if (link == Link.LOST) "Can’t reach the PC yet. Is ZuoKTV running there?" else "Press Back or Menu for settings",
                 style = TextStyle(fontSize = 13.sp, color = Muted))
         }
+    }
+}
+
+/** A live performance or event, under the song's name: a red "on air" dot, then "Live" or the event's name. */
+@Composable
+private fun EventTag(text: String, modifier: Modifier = Modifier, big: Boolean = false) {
+    Row(modifier.clip(RoundedCornerShape(999.dp)).background(Color(0x33FFFFFF)).padding(horizontal = if (big) 12.dp else 9.dp, vertical = if (big) 5.dp else 3.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(if (big) 8.dp else 6.dp).clip(CircleShape).background(Color(0xFFFF4D4D)))
+        Text(text, style = TextStyle(fontSize = if (big) 15.sp else 11.sp, color = Ink, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp),
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

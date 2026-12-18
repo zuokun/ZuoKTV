@@ -3,6 +3,7 @@
 Uploads often wrap the song in promotion: "【纯享版】王赫野姚晓棠全新演绎情歌《最后一页》 忧伤旋律…",
 "HEBE TIEN 田馥甄 [愛著愛著就永遠 Forever Love] Official MV HD" or "利比《跳楼机》｜LBI". tidy_song keeps the
 song (the name in 《》, 〈〉, 「」, 『』 or [] brackets, when there is one) and the singer, and drops the rest.
+event() finds a live performance or event in the title ("Live", "2023 bilibili毕业歌会") for the TV to show apart.
 """
 import re
 import sys
@@ -21,11 +22,16 @@ SONG_BRACKET = re.compile(r"《([^》]+)》|〈([^〉]+)〉|「([^」]+)」|『(
 SYMBOLS = re.compile(r"[\[\]【】「」『』《》〈〉<>{}|｜/\\~～★☆♪♫♬♩#＃*•●◆◇■□▶►、,，;；\"“”‘’+]"
                      r"|[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]")
 EDGES = re.compile(r"^[\s\-–—:：.。!！]+|[\s\-–—:：.。!！]+$")
+# A live performance or an event: a concert, tour, festival, awards or a TV gala.
+EVENT = re.compile(r"(?i)\b(?:live|concert|tour|festival|unplugged|showcase|awards?|encore)\b|"
+                   r"演唱會|演唱会|現場|现场|巡演|巡迴|巡回|歌会|歌會|晚会|晚會|音乐节|音樂節|跨年|春晚|颁奖|頒獎|典禮|典礼|"
+                   r"毕业|畢業|音乐会|音樂會|公演|콘서트|라이브|ライブ|コンサート")
 CJK_RUN = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+")
 
 
 def _drop_noise_brackets(text: str) -> str:
-    return ANY_BRACKET.sub(lambda m: " " if NOISY.search(m.group(1)) else m.group(0), text)
+    """Brackets of upload extras go, and so do "(Live)" and other event brackets: event() shows those apart."""
+    return ANY_BRACKET.sub(lambda m: " " if NOISY.search(m.group(1)) or EVENT.search(m.group(1)) else m.group(0), text)
 
 
 def tidy(text: str) -> str:
@@ -71,8 +77,38 @@ def tidy_song(artist: str, title: str) -> tuple[str, str]:
     if found and found[0]:
         artist = found[0]  # "告五人 Accusefive [ 唯一 The One And Only ]": a song name crept into the artist
     artist = tidy(re.split(r"\s*[｜|]\s*", artist.strip(), maxsplit=1)[0] or artist)
+    # The event shows apart on the TV, so it leaves the song's name: "江南 JJ20 世界巡迴演唱會" is 江南.
+    happening = event(title, singer or artist)
+    if happening and happening in title and tidy(title.replace(happening, " ")) not in ("", title):
+        title = tidy(title.replace(happening, " "))
     return (singer or artist or title), title
 
 
+def event(source_title: str, artist: str = "", title: str = "") -> str | None:
+    """The live performance or event in a YouTube title, tidied, or None: "Live", "2023 bilibili毕业歌会",
+    "Live at the NRJ Awards". Parts that are the song or singer themselves ("Live While We're Young") don't count."""
+    parts = [m.group(1) for m in ANY_BRACKET.finditer(source_title or "")]
+    parts += re.split(r"\s*(?:[｜|/·•!！]|\s[-–—]\s)\s*", ANY_BRACKET.sub(" | ", source_title or ""))
+    own = {tidy(text).casefold() for text in (artist, title) if text}
+    for part in parts:
+        if not EVENT.search(part) or NOISY.fullmatch(part.strip()):
+            continue
+        text = tidy(part)
+        # Start at the first event word, with a year or tour number just before it: "江南 JJ20 世界巡迴演唱會" -> "JJ20 世界巡迴演唱會".
+        words = text.split(" ")
+        first = next((n for n, word in enumerate(words) if EVENT.search(word)), 0)
+        while first > 0 and re.search(r"\d", words[first - 1]):
+            first -= 1
+        text = " ".join(words[first:])
+        for name in own:  # "告五人 2023 跨年演唱會" says the singer again
+            if name and text.casefold().startswith(name) and len(text) > len(name):
+                text = text[len(name):].strip()
+        if not text or text.casefold() in own or len(text) > 40:
+            continue
+        return "Live" if re.fullmatch(r"(?i)live|現場|现场|라이브|ライブ", text) else text
+    return None
+
+
 if __name__ == "__main__":
-    print(tidy_song(sys.argv[2] if len(sys.argv) > 2 else "", sys.argv[1]))
+    artist, title = tidy_song(sys.argv[2] if len(sys.argv) > 2 else "", sys.argv[1])
+    print(artist, "|", title, "|", event(sys.argv[1], artist, title))

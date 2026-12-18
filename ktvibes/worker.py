@@ -5,7 +5,7 @@ import logging
 import time
 from pathlib import Path
 import soundfile as sf
-from . import align, guides, songbook, stems, youtube, lyrics
+from . import align, guides, names, songbook, stems, youtube, lyrics
 
 log = logging.getLogger(__name__)
 TIMING_VERSION = 10  # bump when alignment changes, so cached timing is rebuilt
@@ -173,6 +173,8 @@ async def run(state, cache: Path):
             if stamps and known:
                 item["music_end"] = known[1]
             item["gain"] = float(meta.get("stem_gain") or 1)
+            # A live performance or event named in the YouTube title ("Live", "2023 跨年演唱會"), shown under the song.
+            item["event"] = names.event(meta.get("source_title") or "", item["artist"], item["title"])
             item["status"], item["step"], item["progress"] = "syncing", None, None
             await state.broadcast()
             identity = [item["artist"], item["title"]]
