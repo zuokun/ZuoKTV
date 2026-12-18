@@ -32,7 +32,7 @@ import kotlinx.serialization.json.put
  * The TV app: a native screen for a ZuoKTV server running on a PC. The PC downloads songs, removes vocals and
  * times the lyrics; this app plays the stems and video and draws the lyrics, and phones use the PC's remote page.
  *
- * Remote keys: OK / Play-Pause pauses, ▶ steps the vocals 100% → 50% → 0%, ◀ cycles the pronunciation guide, ▲/▼ change
+ * Remote keys: OK / Play-Pause pauses, ▶ steps the vocals 100% → 50% → 0%, ◀ cycles the pronunciation guides then lyrics off, ▲/▼ change
  * the volume, Next/Fast-forward skips, and Back, Menu or holding OK opens settings at the side of the screen.
  */
 class MainActivity : ComponentActivity() {
@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
                 client.send("vocal") { put("value", next) }
                 return true
             }
-            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_G -> { client.send("guide") { put("value", "cycle") }; return true }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_G -> { cycleGuide(); return true }
             KeyEvent.KEYCODE_DPAD_UP -> { stage.changeVolume(10); return true }
             KeyEvent.KEYCODE_DPAD_DOWN -> { stage.changeVolume(-10); return true }
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_MENU -> { openSettings(); return true }
@@ -148,6 +148,24 @@ class MainActivity : ComponentActivity() {
             return true
         }
         return super.onKeyUp(keyCode, event)
+    }
+
+    private var lyricsBefore = "two"
+
+    /** ◀: each pronunciation guide in turn, then lyrics off, then lyrics back on with no guide. */
+    private fun cycleGuide() {
+        val s = client.state.value ?: return
+        when {
+            s.lyricMode == "off" -> {
+                client.send("lyric_mode") { put("value", lyricsBefore) }
+                client.send("guide") { put("value", "off") }
+            }
+            s.theme != "classic" && (s.guides.size <= 1 || s.guide == s.guides.last()) -> {
+                lyricsBefore = s.lyricMode
+                client.send("lyric_mode") { put("value", "off") }
+            }
+            else -> client.send("guide") { put("value", "cycle") }
+        }
     }
 
     private fun togglePlay() {

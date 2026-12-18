@@ -21,7 +21,7 @@ Using `adb` from the PC instead: turn on **Network debugging** in the Shield's d
 |---|---|
 | OK / Play-Pause | Pause or resume |
 | ▶ | Vocals 100% → 50% → 0% |
-| ◀ | Cycle the pronunciation guide |
+| ◀ | Cycle the pronunciation guides, then lyrics off, then back on |
 | ▲ / ▼ | TV volume up / down (10% steps, up to 150%) |
 | Fast-forward / Next | Skip the song |
 | Back, Menu, or hold OK | Settings panel on the right (the song keeps playing); Back again closes it |
