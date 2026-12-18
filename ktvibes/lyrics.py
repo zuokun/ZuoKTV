@@ -521,7 +521,7 @@ def native(candidate: dict, want: str | None = None) -> bool:
 def rank(candidate: dict, titles: list[str], duration: float, want: str | None = None) -> tuple:
     track = candidate.get("trackName", "").casefold()
     return (not any(t.casefold() in track for t in titles), "instrumental" in track, want is not None and not native(candidate, want),
-            abs(float(candidate["duration"]) - duration))
+            candidate.get("source") == "NetEase", abs(float(candidate["duration"]) - duration))  # LRCLIB first, NetEase the backup
 
 def fits(candidate: dict, duration: float) -> bool:
     # Some LRCLIB records put untimed text in syncedLyrics; require real timestamps.
@@ -533,16 +533,28 @@ def lrclib():
     return httpx.AsyncClient(base_url="https://lrclib.net", timeout=20, headers={"User-Agent": "ZuoKTV/0.2 (home karaoke)"})
 
 async def search(query: str, duration: float) -> list[dict]:
-    """Free-text LRCLIB search for the remote, when the automatic lookup found nothing or the wrong song.
+    """Free-text search of LRCLIB and NetEase for the remote, when the automatic lookup found nothing or the wrong song.
     Any synced record qualifies; the closest in length to the song comes first."""
-    async with lrclib() as client:
-        response = await client.get("/api/search", params={"q": query})
-        response.raise_for_status()
-    synced = [c for c in response.json() if STAMP.search(c.get("syncedLyrics") or "")]
+    from . import netease
+    backup = asyncio.create_task(netease.find([query]))
+    try:
+        async with lrclib() as client:
+            response = await client.get("/api/search", params={"q": query})
+            response.raise_for_status()
+        found = response.json()
+    except Exception:
+        if not await backup:
+            raise
+        found = []
+    found += await backup
+    synced = [c for c in found if STAMP.search(c.get("syncedLyrics") or "")]
     return sorted(synced, key=lambda c: abs(float(c.get("duration") or 0) - duration))[:20]
 
-async def record(record_id: int) -> dict | None:
-    """One LRCLIB record by id, as listed by candidates() or search()."""
+async def record(record_id: int | str) -> dict | None:
+    """One record by id, as listed by candidates() or search(): LRCLIB's number, or NetEase's "ne:<id>"."""
+    from . import netease
+    if isinstance(record_id, str) and record_id.startswith(netease.PREFIX):
+        return await netease.record(record_id)
     async with lrclib() as client:
         response = await client.get(f"/api/get/{record_id}")
     if response.status_code != 404:  # gone is an answer; a rate limit or outage is for the caller to report
@@ -561,34 +573,44 @@ async def lookup(artist: str, title: str, duration: float, hints: tuple[str, ...
     found = []
     # Without a language hint, a record with CJK lyrics still suggests romanized ones are a poor second.
     good = lambda c: fits(c, duration) and (native(c, want) if want else (native(c) or not any(map(native, found))))
-    async with lrclib() as client:
-        response = await client.get("/api/get", params={"artist_name": artist, "track_name": title, "duration": round(duration)})
-        if response.status_code == 200:
-            found.append(response.json())
-        searches = [{"artist_name": a, "track_name": t} for a in artists for t in titles] + [{"q": f"{a} {t}"} for a in artists for t in titles] + [{"track_name": t} for t in titles]
-        failure, limited = None, False
-        for params in searches:
-            # A song can have several LRCLIB records: romanized, or another language's version.
-            # Keep looking until one in the song's own script turns up, or LRCLIB asks us to slow down.
-            if limited or not exhaustive and any(map(good, found)):
-                break
-            # LRCLIB intermittently returns 5xx; retry, then move on to the next variant.
-            for attempt in range(3):
-                try:
-                    response = await client.get("/api/search", params=params)
-                    response.raise_for_status()
-                    found += response.json()
+    failure, limited = None, False
+    try:
+        async with lrclib() as client:
+            response = await client.get("/api/get", params={"artist_name": artist, "track_name": title, "duration": round(duration)})
+            if response.status_code == 200:
+                found.append(response.json())
+            searches = [{"artist_name": a, "track_name": t} for a in artists for t in titles] + [{"q": f"{a} {t}"} for a in artists for t in titles] + [{"track_name": t} for t in titles]
+            for params in searches:
+                # A song can have several LRCLIB records: romanized, or another language's version.
+                # Keep looking until one in the song's own script turns up, or LRCLIB asks us to slow down.
+                if limited or not exhaustive and any(map(good, found)):
                     break
-                except (httpx.TransportError, httpx.HTTPStatusError) as error:
-                    failure = error
-                    status = error.response.status_code if isinstance(error, httpx.HTTPStatusError) else None
-                    limited = status == 429
-                    if status and status < 500:
+                # LRCLIB intermittently returns 5xx; retry, then move on to the next variant.
+                for attempt in range(3):
+                    try:
+                        response = await client.get("/api/search", params=params)
+                        response.raise_for_status()
+                        found += response.json()
                         break
-                    await asyncio.sleep(1 + attempt)
-        # The picker shows every version, so a cut-short list would mislead; the automatic lookup uses what it has.
-        if failure and (not found or limited and exhaustive):
-            raise failure
+                    except (httpx.TransportError, httpx.HTTPStatusError) as error:
+                        failure = error
+                        status = error.response.status_code if isinstance(error, httpx.HTTPStatusError) else None
+                        limited = status == 429
+                        if status and status < 500:
+                            break
+                        await asyncio.sleep(1 + attempt)
+    except httpx.TransportError as error:  # LRCLIB unreachable: NetEase may still have the song
+        failure = error
+    # NetEase is the backup: asked when LRCLIB has nothing good, and always for the picker's full list.
+    if exhaustive or not any(map(good, found)):
+        from . import netease
+        backup = await netease.find(list(dict.fromkeys([f"{a} {t}" for a in artists[:2] for t in titles[:2]] + titles[:1])), duration)
+        found += backup
+        if backup and not any(map(good, found[:-len(backup)])):
+            failure = None  # NetEase answered, so LRCLIB's trouble need not stop the song
+    # The picker shows every version, so a cut-short list would mislead; the automatic lookup uses what it has.
+    if failure and (not found or limited and exhaustive):
+        raise failure
     unique = {c.get("id") or id(c): c for c in found if fits(c, duration)}
     if not want:
         # Latin-only names (say "NewJeans - Super Shy"): the original language usually has the most records;

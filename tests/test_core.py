@@ -687,7 +687,8 @@ class LyricsMatchTests(unittest.TestCase):
                 status = 404 if path in ('/api/get', '/api/get/9') else 429
                 return httpx.Response(status, json={}, request=httpx.Request('GET', 'https://lrclib.net' + path))
         exact = None
-        with patch('httpx.AsyncClient', Client):
+        async def no_backup(*a, **k): return []  # NetEase has nothing either, so LRCLIB's wait is what the remote sees
+        with patch('httpx.AsyncClient', Client), patch('ktvibes.netease.find', no_backup):
             with self.assertRaises(httpx.HTTPStatusError):
                 asyncio.run(lyrics.candidates('아이유(IU)', '좋은 날', 233, exhaustive=True))
             self.assertEqual(calls, ['/api/get', '/api/search'])

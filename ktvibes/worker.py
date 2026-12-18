@@ -12,6 +12,7 @@ TIMING_VERSION = 10  # bump when alignment changes, so cached timing is rebuilt
 GUIDES_VERSION = 2  # bump when guide output changes: cached timing keeps, and only the guides are redone
 # (Korean romanization keeps a reading it already has, so changing it needs a TIMING_VERSION bump.)
 LYRICS_RECHECK = 7 * 86400  # a song LRCLIB had no lyrics for is looked up again after this long
+LYRICS_SOURCES = 2  # bump when a lyrics source is added, so songs that found nothing are looked up again at once
 STARTED = time.time()  # energy-only timing (aligner failed) cached before this run is retried once
 
 def separate(source, destination, progress=None):
@@ -184,7 +185,7 @@ async def run(state, cache: Path):
             if same and lyrics.parse_lrc(cached):
                 raw = cached
                 item["lyrics"] = lyrics.parse_lrc(cached)
-            elif same and time.time() - meta.get("lyrics_checked", 0) < LYRICS_RECHECK:
+            elif same and time.time() - meta.get("lyrics_checked", 0) < LYRICS_RECHECK and meta.get("lyrics_sources", 1) >= LYRICS_SOURCES:
                 pass  # LRCLIB had none recently; "Lyrics language…" on the remote still searches
             else:
                 try:
@@ -194,7 +195,7 @@ async def run(state, cache: Path):
                         pass  # LRCLIB cut the search short: sing what it found, but don't keep it as the answer
                     else:
                         # A miss is remembered for a week, so a later LRCLIB addition is still picked up.
-                        meta["lyrics_identity"], meta["lyrics_checked"] = identity, time.time()
+                        meta["lyrics_identity"], meta["lyrics_checked"], meta["lyrics_sources"] = identity, time.time(), LYRICS_SOURCES
                         meta.pop("lyric_offset", None)  # a nudge for other lyrics no longer fits
                         if result["raw"]:
                             (folder / "lyrics.lrc").write_text(result["raw"], encoding="utf-8")

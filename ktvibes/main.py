@@ -171,7 +171,7 @@ def lrclib_failed(exc: Exception) -> HTTPException:
 
 @app.get("/api/songs/{video_id}/lyrics")
 async def lyric_options(video_id: str, q: str = Query("", max_length=200)):
-    """Every LRCLIB version that fits the song, best first, so the remote can pick a language or edition.
+    """Every LRCLIB (and NetEase) version that fits the song, best first, so the remote can pick a language or edition.
     With `q`, a free-text search instead, for songs the automatic lookup missed or got wrong."""
     folder, meta = song_meta(video_id)
     current = (folder / "lyrics.lrc").read_text(encoding="utf-8") if (folder / "lyrics.lrc").is_file() else ""
@@ -184,14 +184,14 @@ async def lyric_options(video_id: str, q: str = Query("", max_length=200)):
     for c in found:
         raw = c.get("syncedLyrics") or ""
         lines = [line["text"] for line in lyrics.parse_lrc(raw) if line.get("text")]
-        options.append({"id": c.get("id"), "track": c.get("trackName"), "artist": c.get("artistName"), "album": c.get("albumName"),
+        options.append({"id": c.get("id"), "source": c.get("source") or "LRCLIB", "track": c.get("trackName"), "artist": c.get("artistName"), "album": c.get("albumName"),
                         "language": lyrics.LANGUAGES[lyrics.script(raw)], "lines": len(lines), "preview": lines[:2], "current": raw == current,
                         # seconds longer (+) or shorter than this song: a big gap usually means another version
                         "difference": round(float(c.get("duration") or 0) - meta["duration"])})
     return options
 
 class LyricChoice(BaseModel):
-    id: int
+    id: int | str  # LRCLIB's number, or NetEase's "ne:<id>"
 
 @app.post("/api/songs/{video_id}/lyrics")
 async def choose_lyrics(video_id: str, choice: LyricChoice):
