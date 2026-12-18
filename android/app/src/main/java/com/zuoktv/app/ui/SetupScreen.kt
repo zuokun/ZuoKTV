@@ -2,6 +2,7 @@ package com.zuoktv.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -79,5 +80,16 @@ fun TvButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) 
         colors = ButtonDefaults.buttonColors(containerColor = if (focused) Lime else Color(0xFF292E2A), contentColor = if (focused) Color(0xFF111313) else Ink),
         shape = RoundedCornerShape(12.dp)) {
         Text(label, style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold), modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
+    }
+}
+
+/** A compact button for the settings menu: half the size of [TvButton], with the same clear focus. */
+@Composable
+fun MenuButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Box(modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }
+        .background(if (focused) Lime else Color(0xFF292E2A), RoundedCornerShape(6.dp))
+        .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp)) {
+        Text(label, style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (focused) Color(0xFF111313) else Ink))
     }
 }

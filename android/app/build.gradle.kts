@@ -13,8 +13,10 @@ android {
         applicationId = "com.zuoktv.app"
         minSdk = 26 // Shield TV runs Android 9 or 11
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        // CI sets VERSION_CODE from the run number, so each published APK is newer than the last; the app's
+        // Update button compares it with version.json in the android-latest release.
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
+        versionName = "1.0.$versionCode"
     }
 
     signingConfigs {

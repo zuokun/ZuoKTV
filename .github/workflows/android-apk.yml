@@ -23,10 +23,14 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      - name: Version
+        run: echo "VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - name: Build and test
         run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
       - name: Name the APK
-        run: cp app/build/outputs/apk/release/app-release.apk ZuoKTV.apk
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk ZuoKTV.apk
+          echo "{\"versionCode\": $VERSION_CODE, \"versionName\": \"1.0.$VERSION_CODE\"}" > version.json
       - uses: actions/upload-artifact@v4
         with:
           name: ZuoKTV-apk
@@ -37,8 +41,8 @@ jobs:
         run: |
           notes="Built from ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. Install on the TV from https://github.com/${GITHUB_REPOSITORY}/releases/download/android-latest/ZuoKTV.apk"
           if gh release view android-latest >/dev/null 2>&1; then
-            gh release upload android-latest ZuoKTV.apk --clobber
+            gh release upload android-latest ZuoKTV.apk version.json --clobber
             gh release edit android-latest --notes "$notes"
           else
-            gh release create android-latest ZuoKTV.apk --title "ZuoKTV for Android TV" --notes "$notes" --prerelease
+            gh release create android-latest ZuoKTV.apk version.json --title "ZuoKTV for Android TV" --notes "$notes" --prerelease
           fi

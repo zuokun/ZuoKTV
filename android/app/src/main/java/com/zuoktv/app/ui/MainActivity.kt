@@ -23,6 +23,7 @@ import androidx.lifecycle.lifecycleScope
 import com.zuoktv.app.BuildConfig
 import com.zuoktv.app.net.KtvClient
 import com.zuoktv.app.net.Link
+import com.zuoktv.app.net.Updater
 import com.zuoktv.app.player.Stage
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.put
@@ -36,6 +37,7 @@ import kotlinx.serialization.json.put
 class MainActivity : ComponentActivity() {
     private lateinit var client: KtvClient
     private lateinit var stage: Stage
+    private lateinit var updater: Updater
     private val screen = mutableStateOf("stage")
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,6 +45,7 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         client = KtvClient(applicationContext, lifecycleScope)
         stage = Stage(this, client, lifecycleScope)
+        updater = Updater(applicationContext, lifecycleScope)
         lifecycleScope.launch { client.state.collect { s -> if (s != null) stage.onState(s) } }
         if (client.server == null) screen.value = "setup" else client.connect()
         setContent {
@@ -58,24 +61,29 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Settings, at half the size of the stage text so it covers less of the screen. */
     @Composable
     private fun Menu() {
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.requestFocus() }
         val state by client.state.collectAsState()
-        Box(Modifier.fillMaxSize().background(Color(0xF0111313)), contentAlignment = Alignment.Center) {
-            Column(Modifier.background(Color(0xFF1B1E1D), RoundedCornerShape(24.dp)).padding(40.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("ZuoKTV ${BuildConfig.VERSION_NAME}", style = TextStyle(fontSize = 36.sp, fontWeight = FontWeight.Bold, color = Ink))
-                Text("PC: ${client.server}", style = TextStyle(fontSize = 20.sp, color = Lime))
-                Text("Phone remote: ${client.remoteUrl.value}", style = TextStyle(fontSize = 18.sp, color = Muted))
-                Spacer(Modifier.height(8.dp))
-                TvButton("Back to the stage", Modifier.focusRequester(focus)) { screen.value = "stage" }
-                TvButton("Cycle pronunciation guide") { client.send("guide") { put("value", "cycle") } }
-                TvButton("Lyrics: ${state?.lyricMode ?: ""} (change)") { client.send("lyric_mode") { put("value", "cycle") } }
-                TvButton("Video: ${state?.videoMode ?: ""} (change)") { client.send("video_mode") { put("value", "cycle") } }
-                TvButton("Skip song") { client.send("skip"); screen.value = "stage" }
-                TvButton("Reconnect") { client.connect(); screen.value = "stage" }
-                TvButton("Change PC") { client.disconnect(); screen.value = "setup" }
+        val update by updater.status.collectAsState()
+        Box(Modifier.fillMaxSize().background(Color(0xC0111313)), contentAlignment = Alignment.Center) {
+            Column(Modifier.width(IntrinsicSize.Max).background(Color(0xFF1B1E1D), RoundedCornerShape(12.dp)).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("ZuoKTV ${BuildConfig.VERSION_NAME}", style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink))
+                Text("PC: ${client.server}", style = TextStyle(fontSize = 11.sp, color = Lime))
+                Text("Phone remote: ${client.remoteUrl.value}", style = TextStyle(fontSize = 10.sp, color = Muted))
+                Spacer(Modifier.height(4.dp))
+                MenuButton("Back to the stage", Modifier.focusRequester(focus)) { screen.value = "stage" }
+                MenuButton("Cycle pronunciation guide") { client.send("guide") { put("value", "cycle") } }
+                MenuButton("Lyrics: ${state?.lyricMode ?: ""} (change)") { client.send("lyric_mode") { put("value", "cycle") } }
+                MenuButton("Video: ${state?.videoMode ?: ""} (change)") { client.send("video_mode") { put("value", "cycle") } }
+                MenuButton("Skip song") { client.send("skip"); screen.value = "stage" }
+                MenuButton("Reconnect") { client.connect(); screen.value = "stage" }
+                MenuButton("Change PC") { client.disconnect(); screen.value = "setup" }
+                MenuButton("Update app") { updater.run() }
+                if (update.isNotEmpty()) Text(update, style = TextStyle(fontSize = 10.sp, color = Lime), modifier = Modifier.widthIn(max = 260.dp))
             }
         }
     }
@@ -104,6 +112,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         client.disconnect()
         stage.release()
+        updater.release()
         super.onDestroy()
     }
 }
