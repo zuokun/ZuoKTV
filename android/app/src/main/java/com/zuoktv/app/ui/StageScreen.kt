@@ -243,8 +243,12 @@ fun StageScreen(client: KtvClient, stage: Stage, settingsOpen: Boolean = false) 
             }
             // The play/pause bar with the song clock shows only while settings are open.
             if (settingsOpen) BottomBar(s, current, time, Modifier.align(Alignment.BottomCenter))
-            QueueCard(s, null, Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 14.dp), pillOnly = true)
-            Qr(remoteUrl, 96.dp, Modifier.align(Alignment.BottomEnd).padding(end = edge, bottom = 84.dp))
+            // Top right: what's next, with the QR code for joining just below it.
+            Column(Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 14.dp), horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                QueueCard(s, null, Modifier, pillOnly = true)
+                Qr(remoteUrl, 96.dp)
+            }
         }
 
         // ---- overlays ----

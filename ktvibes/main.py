@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 from .queue import State
-from . import lyrics, songbook, stems, worker, youtube
+from . import lyrics, names, songbook, stems, worker, youtube
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = Path(os.environ.get("KTVIBES_CACHE", ROOT / "cache"))
@@ -27,6 +27,7 @@ async def lifespan(app):
     state.build = build()
     await asyncio.to_thread(songbook.backfill, CACHE, stems.prepared)  # caches from before the songbook
     state.restore(CACHE / "queue.json", seed=lambda: {id: meta["prepared"] for id, meta in prepared_songs().items()})
+    state.library = prepared_songs
     task = asyncio.create_task(worker.run(state, CACHE))
     try:
         yield
@@ -216,6 +217,36 @@ async def choose_lyrics(video_id: str, choice: LyricChoice):
     meta.pop("lyric_offset", None)  # a nudge for other lyrics no longer fits
     worker.save_meta(folder, meta)
     return {"saved": choice.id}
+
+@app.post("/api/songs/tidy-names")
+async def tidy_names():
+    """Tidy the names of downloaded songs (see names.py), for songs saved before names were tidied. Each song keeps
+    its lyrics, and its old names are kept in meta.json as original_names."""
+    renamed = {}
+    for meta_path in CACHE.glob("*/meta.json"):
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        artist, title = meta.get("artist"), meta.get("title")
+        if not artist or not title:
+            continue
+        new = list(names.tidy_song(artist, title))
+        if new == [artist, title]:
+            continue
+        meta.setdefault("original_names", [artist, title])
+        if meta.get("lyrics_identity") == [artist, title]:
+            meta["lyrics_identity"] = new  # same lyrics, so the next play doesn't look them up again
+        meta["artist"], meta["title"] = new
+        worker.save_meta(meta_path.parent, meta)
+        renamed[meta_path.parent.name] = new
+    for item in [state.current, *state.upcoming]:
+        if item and item["id"] in renamed:
+            item["artist"], item["title"] = renamed[item["id"]]
+    if renamed:
+        state.save()
+        await state.broadcast()
+    return {"renamed": len(renamed), "songs": [{"id": k, "artist": a, "title": t} for k, (a, t) in renamed.items()]}
 
 @app.delete("/api/songs/{video_id}")
 async def delete_song(video_id: str):

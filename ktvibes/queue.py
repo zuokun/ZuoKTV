@@ -2,6 +2,7 @@
 import asyncio
 import json
 import math
+import random
 from pathlib import Path
 import re
 import time
@@ -63,6 +64,8 @@ class State:
         self.saved_at = 0.0
         self.build = ""  # fingerprint of the web app files; open pages reload when it changes
         self.lyrics_sent = {}  # TV socket -> key of the song whose lyrics it already has
+        # Downloaded songs ({video id: {artist, title, ...}}); when set, an empty queue plays one of them at random.
+        self.library = None
 
     def guides(self):
         """Guide modes with something to show for the current song (all of them when idle)."""
@@ -160,7 +163,26 @@ class State:
         self.key = 0
         # A short breather between songs shows who's up next; a song on an empty stage starts at once.
         self.transition_until = time.time() + BREATHER + (SCORE_HOLD if scored and self.theme == "classic" else 0)
+        self.queue_random()
         self.promote()
+
+    def queue_random(self):
+        """When the last queued song is done, keep the room singing with a random downloaded song, avoiding the
+        ones played most recently. Phones can still add, skip or remove it like any other song."""
+        if self.upcoming or self.library is None or self.time_up():
+            return
+        try:
+            songs = self.library()
+        except Exception:
+            return
+        if not songs:
+            return
+        recent = sorted(self.played, key=self.played.get)[-min(10, len(songs) // 2):] if len(songs) > 1 else []
+        choices = [video_id for video_id in songs if video_id not in recent] or list(songs)
+        video_id = random.choice(choices)
+        song = songs[video_id]
+        self.upcoming.append({**self.entry(video_id, song["artist"], song["title"]), "number": song.get("number"), "random": True})
+        self.wake.set()
 
     def promote(self):
         if self.time_up():

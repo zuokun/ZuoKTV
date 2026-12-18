@@ -264,24 +264,29 @@ function showQueue(before){
  }
 }
 // Shuffle: asks first in a pop-up, then puts the waiting songs in a random order (Undo puts them back).
+// A pop-up that asks before doing something: a question, a line of detail, Cancel and the action.
+function confirmSheet(question,detail,label,run){
+ const {panel,shut}=bottomSheet(),box=el('div',undefined,'confirm'),row=el('div',undefined,'confirm-actions'),
+  cancel=el('button','Cancel','confirm-cancel'),go=el('button',label,'confirm-go');
+ box.append(el('strong',question),el('p',detail));row.append(cancel,go);box.append(row);panel.append(box);
+ cancel.onclick=shut;go.onclick=()=>{haptic(12);shut();run();};go.focus();
+}
 function shuffleQueue(){
  const count=state.upcoming.length;if(count<2)return;
- const {panel,shut}=bottomSheet(),box=el('div',undefined,'confirm'),row=el('div',undefined,'confirm-actions'),
-  cancel=el('button','Cancel','confirm-cancel'),go=el('button','Shuffle','confirm-go');
- box.append(el('strong','Shuffle the queue?'),el('p',`Puts the ${songCount(count)} waiting in a random order. The song playing now stays.`));
- row.append(cancel,go);box.append(row);panel.append(box);
- cancel.onclick=shut;
- go.onclick=()=>{
-  haptic(12);shut();
+ confirmSheet('Shuffle the queue?',`Puts the ${songCount(count)} waiting in a random order. The song playing now stays.`,'Shuffle',()=>{
   const before=state.upcoming.map(i=>i.key),keys=[...before];
   // Fisher–Yates, retried so the order always changes.
   do{for(let i=keys.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[keys[i],keys[j]]=[keys[j],keys[i]];}}while(keys.join()===before.join());
   send({action:'reorder',keys});
   toast('Queue shuffled',{label:'Undo',run:()=>send({action:'reorder',keys:before.filter(k=>state.upcoming.some(i=>i.key===k)).concat(state.upcoming.map(i=>i.key).filter(k=>!before.includes(k)))})});
- };
- go.focus();
+ });
 }
 $('shuffle').onclick=()=>{haptic(6);shuffleQueue();};
+// Settings › Screen: tidy the names of songs downloaded before names were tidied (long YouTube titles).
+$('tidy-names').onclick=()=>{haptic(6);confirmSheet('Tidy song names?','Shortens the names of downloaded songs to just the song and singer, dropping YouTube extras such as 【動態歌詞】 or Official MV. Lyrics stay as they are.','Tidy names',async()=>{
+ try{const r=await api('/api/songs/tidy-names',{method:'POST'});toast(r.renamed?`Tidied ${r.renamed===1?'1 song name':`${r.renamed} song names`}`:'Song names already tidy');recentShape=null;loadRecent();}
+ catch(e){toast(e.message,undefined,'err');}
+});};
 // An empty queue invites the next song, with a button straight to the search box.
 function emptyQueue(){
  const box=el('div',undefined,'empty'),icon=el('span',undefined,'empty-icon'),find=el('button','Find a song','empty-action');

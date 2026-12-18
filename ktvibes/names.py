@@ -1,0 +1,78 @@
+"""Tidy song names taken from YouTube titles. Run: python -m ktvibes.names "TITLE" ["ARTIST"]
+
+Uploads often wrap the song in promotion: "【纯享版】王赫野姚晓棠全新演绎情歌《最后一页》 忧伤旋律…",
+"HEBE TIEN 田馥甄 [愛著愛著就永遠 Forever Love] Official MV HD" or "利比《跳楼机》｜LBI". tidy_song keeps the
+song (the name in 《》, 〈〉, 「」, 『』 or [] brackets, when there is one) and the singer, and drops the rest.
+"""
+import re
+import sys
+
+# Words that mark a bracket or a phrase as upload extras rather than part of the name.
+NOISE_WORDS = (r"official|music\s*video|lyric\s*video|lyrics?|pinyin|karaoke|ktv|m/?v|audio|video|visualizer|4k|hd|hq|"
+               r"hi-?res|eng(?:lish)?\s*sub|subs?|vietsub|ost|live\s*version|full\s*version")
+NOISE_CJK = ("拼音|動態歌詞|动态歌词|歌詞版|歌词版|歌詞|歌词|字幕|中字|中英|伴奏|純音樂|纯音乐|高音質|高音质|無損|无损|完整版|"
+             "抖音|熱門|热门|官方|首播|原唱|纯享版|純享版|纯享|純享|原聲帶|原声带|主題曲|主题曲|片尾曲|片头曲|片頭曲|插曲|"
+             "欢迎订阅|歡迎訂閱|订阅|訂閱|뮤직비디오|가사")
+NOISY = re.compile(rf"(?i)(?:\b(?:{NOISE_WORDS})\b|{NOISE_CJK})")
+STANDALONE = re.compile(rf"(?i)(?:\b(?:official\s+)?(?:{NOISE_WORDS})\b|{NOISE_CJK})")
+ANY_BRACKET = re.compile(r"[\[(（【「『《〈<{]([^\])）】」』》〉>}]*)[\])）】」』》〉>}]")
+# Brackets that usually hold the song's own name.
+SONG_BRACKET = re.compile(r"《([^》]+)》|〈([^〉]+)〉|「([^」]+)」|『([^』]+)』|\[([^\]]+)\]")
+SYMBOLS = re.compile(r"[\[\]【】「」『』《》〈〉<>{}|｜/\\~～★☆♪♫♬♩#＃*•●◆◇■□▶►、,，;；\"“”‘’+]"
+                     r"|[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]")
+EDGES = re.compile(r"^[\s\-–—:：.。!！]+|[\s\-–—:：.。!！]+$")
+CJK_RUN = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+")
+
+
+def _drop_noise_brackets(text: str) -> str:
+    return ANY_BRACKET.sub(lambda m: " " if NOISY.search(m.group(1)) else m.group(0), text)
+
+
+def tidy(text: str) -> str:
+    """Drop upload extras, brackets and decorative symbols; keep (parenthesised) parts such as (Taylor's Version)."""
+    s = _drop_noise_brackets(text)
+    s = STANDALONE.sub(" ", s)
+    s = re.sub(r"[(（]\s*[)）]", " ", s)
+    keep = re.sub(r"[(（]([^)）]*)[)）]", "\0\\1\1", s)  # protect parentheses from SYMBOLS
+    keep = SYMBOLS.sub(" ", keep).replace("\0", "(").replace("\1", ")")
+    keep = re.sub(r"\s+", " ", keep)
+    keep = EDGES.sub("", keep).strip()
+    return keep or text.strip()
+
+
+def _looks_like_name(text: str) -> bool:
+    """A singer's name rather than a description: short, with no long run of Chinese characters."""
+    runs = CJK_RUN.findall(text)
+    return 0 < len(text) <= 40 and all(len(run) <= 6 for run in runs)
+
+
+def _song_in_brackets(text: str):
+    """(text before, name inside) for the first bracket holding a name, after noise brackets are gone."""
+    for m in SONG_BRACKET.finditer(_drop_noise_brackets(text)):
+        name = tidy(next(g for g in m.groups() if g is not None))
+        if name and not NOISY.search(name):
+            return tidy(_drop_noise_brackets(text)[:m.start()]), name
+    return None
+
+
+def tidy_song(artist: str, title: str) -> tuple[str, str]:
+    artist, title = artist or "", title or ""
+    singer = None
+    found = _song_in_brackets(title)
+    if found:
+        before, title = found
+        if _looks_like_name(before):
+            singer = before
+    else:
+        # "Song ｜ extras": the first part is the song.
+        first = re.split(r"\s*[｜|]\s*", _drop_noise_brackets(title).strip(), maxsplit=1)[0]
+        title = tidy(first or title)
+    found = _song_in_brackets(artist)
+    if found and found[0]:
+        artist = found[0]  # "告五人 Accusefive [ 唯一 The One And Only ]": a song name crept into the artist
+    artist = tidy(re.split(r"\s*[｜|]\s*", artist.strip(), maxsplit=1)[0] or artist)
+    return (singer or artist or title), title
+
+
+if __name__ == "__main__":
+    print(tidy_song(sys.argv[2] if len(sys.argv) > 2 else "", sys.argv[1]))

@@ -8,6 +8,7 @@ import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from . import names
 
 ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 
@@ -23,12 +24,14 @@ def parse_title(title: str, channel: str = "") -> dict:
     clean = re.sub(r"\s*(?:[-–—|｜]|//)?\s*(?:official\s+)?(?:music\s+video|mv|lyric video|lyrics?)\s*$", "", clean, flags=re.I).strip()
     bracketed = re.match(r"(.+?)\s*【([^】]+)】", clean)
     if bracketed:  # "周杰倫 Jay Chou【晴天 Sunny Day】", even with a trailing "華視偶像劇…片尾曲"
-        return {"artist": bracketed[1], "title": bracketed[2]}
+        artist, title = names.tidy_song(bracketed[1], bracketed[2])
+        return {"artist": artist, "title": title}
     parts = re.split(r"\s+[-–—｜|]\s+", clean, maxsplit=1)
     channel = re.sub(r"\s*- Topic$", "", channel)
     if len(parts) == 2 and channel and same_name(parts[1], channel) and not same_name(parts[0], channel):
         parts.reverse()  # "Numb [4K Upgrade] - Linkin Park" on the Linkin Park channel: title first
-    return {"artist": parts[0] if len(parts) == 2 else channel, "title": parts[-1]}
+    artist, title = names.tidy_song(parts[0] if len(parts) == 2 else channel, parts[-1])
+    return {"artist": artist, "title": title}
 
 def same_name(a: str, b: str) -> bool:
     """Loose name match, ignoring case, spaces, punctuation and a "VEVO"/"Official" suffix."""
