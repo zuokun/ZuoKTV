@@ -82,7 +82,7 @@ data class Item(
 ) {
     companion object {
         fun fromJson(o: JsonObject) = Item(
-            o.s("key") ?: "", o.s("id") ?: "", o.s("artist") ?: "", o.s("title") ?: "", o.s("status") ?: "queued", o.d("duration") ?: 0.0,
+            o.s("key") ?: "", o.s("id") ?: "", Names.clean(o.s("artist") ?: ""), Names.clean(o.s("title") ?: ""), o.s("status") ?: "queued", o.d("duration") ?: 0.0,
             o.s("error"), o.s("step"), o.d("progress"), o.b("video") ?: false, o.d("music_end"), o.d("gain") ?: 1.0, o.i("number"),
             o.i("lyrics_rev") ?: 0, (o["lyrics"] as? JsonArray)?.map { Line.fromJson(it.jsonObject) },
         )

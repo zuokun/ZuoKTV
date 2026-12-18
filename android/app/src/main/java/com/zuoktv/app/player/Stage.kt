@@ -28,6 +28,9 @@ class Stage(context: Context, private val client: KtvClient, private val scope: 
     val scored = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val videoShown = MutableStateFlow(false)
     val ambientShown = MutableStateFlow(false)
+    private val prefs = context.getSharedPreferences("zuoktv", Context.MODE_PRIVATE)
+    /** The TV's own output volume in percent (▲/▼ on the remote), kept between sessions. */
+    val volume = MutableStateFlow(prefs.getInt("volume", 100))
 
     private var player: StemPlayer? = null
     private var playerKey: String? = null
@@ -58,7 +61,23 @@ class Stage(context: Context, private val client: KtvClient, private val scope: 
 
     private fun skew(s: RoomState) = s.serverTime - s.receivedAt
     fun serverNow(s: RoomState) = System.currentTimeMillis() / 1000.0 + skew(s)
-    fun waiting(s: RoomState) = s.current != null && serverNow(s) < s.transitionUntil
+    /** When the song on stage starts. The server pauses [BREATHER] s between songs; this TV shows who's up next
+     *  for [UP_NEXT] s and then starts. Classic keeps the full pause, which also holds the score. */
+    fun startsAt(s: RoomState) = if (s.theme == "classic") s.transitionUntil else s.transitionUntil - (BREATHER - UP_NEXT)
+    fun waiting(s: RoomState) = s.current != null && serverNow(s) < startsAt(s)
+
+    fun changeVolume(delta: Int) {
+        val v = (volume.value + delta).coerceIn(0, 150)
+        volume.value = v
+        prefs.edit().putInt("volume", v).apply()
+        state?.let(::applyLevels)
+    }
+
+    private fun applyLevels(s: RoomState) {
+        val p = player ?: return
+        val item = s.current ?: return
+        p.vocalLevel = s.vocal.toFloat(); p.musicLevel = s.music.toFloat(); p.gain = item.gain.toFloat() * volume.value / 100f
+    }
 
     /** Seconds into the song on stage (the instrumental clock), or the server's last position before it loads. */
     fun position(): Double = player?.takeIf { playerKey == currentKey }?.position() ?: state?.position ?: 0.0
@@ -86,7 +105,7 @@ class Stage(context: Context, private val client: KtvClient, private val scope: 
         }
         val p = player
         if (p != null && s.current != null) {
-            p.vocalLevel = s.vocal.toFloat(); p.musicLevel = s.music.toFloat(); p.gain = s.current.gain.toFloat()
+            applyLevels(s)
             p.setTempo(s.speed, s.key)
             if (s.seekId != lastSeek) {
                 lastSeek = s.seekId
@@ -175,4 +194,9 @@ class Stage(context: Context, private val client: KtvClient, private val scope: 
     }
 
     fun release() { player?.release(); video.release() }
+
+    companion object {
+        const val BREATHER = 4.0 // ktvibes/queue.py BREATHER
+        const val UP_NEXT = 1.0
+    }
 }

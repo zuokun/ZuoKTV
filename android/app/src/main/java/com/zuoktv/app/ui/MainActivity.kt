@@ -32,7 +32,8 @@ import kotlinx.serialization.json.put
  * The TV app: a native screen for a KTVibes server running on a PC. The PC downloads songs, removes vocals and
  * times the lyrics; this app plays the stems and video and draws the lyrics, and phones use the PC's remote page.
  *
- * Remote keys: OK / Play-Pause pauses, ▲ cycles the pronunciation guide, Next/Fast-forward skips, ▼ or Menu opens settings.
+ * Remote keys: OK / Play-Pause pauses, ▶ steps the vocals 100% → 50% → 0%, ◀ cycles the pronunciation guide, ▲/▼ change
+ * the volume, Next/Fast-forward skips, and Back, Menu or holding OK opens settings at the side of the screen.
  */
 class MainActivity : ComponentActivity() {
     private lateinit var client: KtvClient
@@ -55,21 +56,23 @@ class MainActivity : ComponentActivity() {
                     client.connect()
                     screen.value = "stage"
                 }, onCancel = if (client.server != null) ({ screen.value = "stage" }) else null)
-                "menu" -> Menu()
-                else -> StageScreen(client, stage)
+                else -> Box(Modifier.fillMaxSize()) {
+                    StageScreen(client, stage)
+                    if (screen.value == "menu") Menu(Modifier.align(Alignment.CenterEnd))
+                }
             }
         }
     }
 
-    /** Settings, at half the size of the stage text so it covers less of the screen. */
+    /** Settings, as a compact panel on the right: the song keeps playing beside it, so people can keep singing. */
     @Composable
-    private fun Menu() {
+    private fun Menu(modifier: Modifier) {
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.requestFocus() }
         val state by client.state.collectAsState()
         val update by updater.status.collectAsState()
-        Box(Modifier.fillMaxSize().background(Color(0xC0111313)), contentAlignment = Alignment.Center) {
-            Column(Modifier.width(IntrinsicSize.Max).background(Color(0xFF1B1E1D), RoundedCornerShape(12.dp)).padding(20.dp),
+        Box(modifier.padding(end = 20.dp)) {
+            Column(Modifier.width(250.dp).background(Color(0xE61B1E1D), RoundedCornerShape(12.dp)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("ZuoKTV ${BuildConfig.VERSION_NAME}", style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink))
                 Text("PC: ${client.server}", style = TextStyle(fontSize = 11.sp, color = Lime))
@@ -83,31 +86,69 @@ class MainActivity : ComponentActivity() {
                 MenuButton("Reconnect") { client.connect(); screen.value = "stage" }
                 MenuButton("Change PC") { client.disconnect(); screen.value = "setup" }
                 MenuButton("Update app") { updater.run() }
-                if (update.isNotEmpty()) Text(update, style = TextStyle(fontSize = 10.sp, color = Lime), modifier = Modifier.widthIn(max = 260.dp))
+                if (update.isNotEmpty()) Text(update, style = TextStyle(fontSize = 10.sp, color = Lime), modifier = Modifier.fillMaxWidth())
             }
         }
     }
 
+    private var heldOk = false
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (screen.value != "stage") {
-            if (keyCode == KeyEvent.KEYCODE_BACK && screen.value == "menu") { screen.value = "stage"; return true }
+            if (screen.value == "menu" && keyCode in listOf(KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_MENU)) { screen.value = "stage"; return true }
             return super.onKeyDown(keyCode, event)
         }
         val s = client.state.value
         when (keyCode) {
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_SPACE -> {
-                if (client.link.value == Link.TAKEN_OVER) { client.connect(); return true }
-                if (s?.current != null) client.send(if (s.playing) "pause" else "play")
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                // A press pauses or plays when released; holding it opens settings instead.
+                if (event.repeatCount == 0) { heldOk = false; event.startTracking() }
                 return true
             }
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_SPACE -> { togglePlay(); return true }
             KeyEvent.KEYCODE_MEDIA_PLAY -> { client.send("play"); return true }
             KeyEvent.KEYCODE_MEDIA_PAUSE -> { client.send("pause"); return true }
             KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { client.send("skip"); return true }
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_G -> { client.send("guide") { put("value", "cycle") }; return true }
-            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_MENU -> { screen.value = if (s == null) "setup" else "menu"; return true }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                // Vocals 100% → 50% → 0% → back to 100%.
+                val v = s?.vocal ?: 1.0
+                val next = if (v > 0.75) 0.5 else if (v > 0.25) 0.0 else 1.0
+                client.send("vocal") { put("value", next) }
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_G -> { client.send("guide") { put("value", "cycle") }; return true }
+            KeyEvent.KEYCODE_DPAD_UP -> { stage.changeVolume(10); return true }
+            KeyEvent.KEYCODE_DPAD_DOWN -> { stage.changeVolume(-10); return true }
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_MENU -> { openSettings(); return true }
         }
         return super.onKeyDown(keyCode, event)
     }
+
+    override fun onKeyLongPress(keyCode: Int, event: KeyEvent): Boolean {
+        if (screen.value == "stage" && (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER)) {
+            heldOk = true
+            openSettings()
+            return true
+        }
+        return super.onKeyLongPress(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (screen.value == "stage" && (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER)) {
+            if (!heldOk && event.isTracking && !event.isCanceled) togglePlay()
+            heldOk = false
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
+    }
+
+    private fun togglePlay() {
+        if (client.link.value == Link.TAKEN_OVER) { client.connect(); return }
+        val s = client.state.value
+        if (s?.current != null) client.send(if (s.playing) "pause" else "play")
+    }
+
+    private fun openSettings() { screen.value = if (client.state.value == null) "setup" else "menu" }
 
     override fun onDestroy() {
         client.disconnect()

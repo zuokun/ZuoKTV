@@ -124,7 +124,7 @@ class StemPlayer(vocalsFile: File, musicFile: File, private val onEnded: () -> U
                 for (i in 0 until n * 2) {
                     val a = if (i < nv * 2) v[i] * vl else 0f
                     val b = if (i < nm * 2) m[i] * ml else 0f
-                    mixed.putShort((a + b).coerceIn(-32768f, 32767f).toInt().toShort())
+                    mixed.putShort(limit(a + b))
                 }
                 mixed.flip()
                 sourceFrames += n
@@ -166,5 +166,14 @@ class StemPlayer(vocalsFile: File, musicFile: File, private val onEnded: () -> U
             offset += r
         }
         written += offset / 4
+    }
+
+    /** Above 75% of full scale, rounds peaks off smoothly instead of clipping them (volume above 100% can push there). */
+    private fun limit(x: Float): Short {
+        val knee = 24576f
+        val ax = kotlin.math.abs(x)
+        if (ax <= knee) return x.toInt().toShort()
+        val y = knee + 8191f * kotlin.math.tanh((ax - knee) / 8191f)
+        return (if (x < 0) -y else y).toInt().toShort()
     }
 }

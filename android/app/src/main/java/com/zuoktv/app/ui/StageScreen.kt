@@ -120,6 +120,10 @@ fun StageScreen(client: KtvClient, stage: Stage) {
         for (i in p.upcoming) if (i.key !in now && n.current?.key != i.key) badge("−", "Removed", i.title)
     }
     LaunchedEffect(Unit) {
+        var first = true
+        stage.volume.collect { v -> if (!first) badge("🔊", "Volume", "$v%"); first = false }
+    }
+    LaunchedEffect(Unit) {
         client.events.collect { e ->
             when (e.type) {
                 "react" -> { val c = Cheer(System.nanoTime(), e.value, Random.nextFloat() * 0.6f + 0.2f); cheers.add(c); scope.launch { delay(3200); cheers.remove(c) } }
@@ -139,7 +143,7 @@ fun StageScreen(client: KtvClient, stage: Stage) {
 
     val classic = s?.theme == "classic"
     val current = s?.current
-    val waiting = s != null && current != null && nowTick.doubleValue + (s.serverTime - s.receivedAt) < s.transitionUntil
+    val waiting = s != null && current != null && nowTick.doubleValue + (s.serverTime - s.receivedAt) < stage.startsAt(s)
     val sheet = remember(lyricsPair, current?.key) {
         val lines = lyricsPair?.takeIf { it.first == current?.key }?.second ?: emptyList()
         Sheet(lines)
@@ -163,7 +167,7 @@ fun StageScreen(client: KtvClient, stage: Stage) {
         }
 
         if (classic) ClassicStrip(s, current, dial, nowTick.doubleValue, Modifier.align(Alignment.TopCenter))
-        else if (current == null) Text(buildAnnotated("Zuo", "KTV"), style = TextStyle(fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Ink),
+        else if (current == null) Text(buildAnnotated("Zuo", "KTV"), style = TextStyle(fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Ink),
             modifier = Modifier.padding(edge))
 
         // ---- empty stage ----
@@ -172,44 +176,44 @@ fun StageScreen(client: KtvClient, stage: Stage) {
             val prepping = queued.firstOrNull { it.status != "ready" && it.status != "queued" } ?: queued.firstOrNull { it.status == "queued" }
             Column(Modifier.align(Alignment.Center).padding(horizontal = 60.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (s.timeUp && classic) {
-                    Text("시간 종료", style = TextStyle(fontSize = 90.sp, fontWeight = FontWeight.Black, color = Color(0xFFFFE033)))
-                    Text("이용해 주셔서 감사합니다 · THANKS FOR SINGING", style = TextStyle(fontSize = 22.sp, color = Ink))
-                    Text("Add time from the remote's 설정 to keep singing", style = TextStyle(fontSize = 18.sp, color = Muted), modifier = Modifier.padding(top = 16.dp))
+                    Text("시간 종료", style = TextStyle(fontSize = 63.sp, fontWeight = FontWeight.Black, color = Color(0xFFFFE033)))
+                    Text("이용해 주셔서 감사합니다 · THANKS FOR SINGING", style = TextStyle(fontSize = 15.sp, color = Ink))
+                    Text("Add time from the remote's 설정 to keep singing", style = TextStyle(fontSize = 13.sp, color = Muted), modifier = Modifier.padding(top = 16.dp))
                 } else if (prepping != null) {
-                    Text(prepStatus(prepping).uppercase(), style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp, color = Lime))
-                    Spacer(Modifier.height(14.dp))
-                    Text(prepping.title, style = TextStyle(fontSize = 64.sp, fontWeight = FontWeight.Bold, color = Ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(prepping.artist, style = TextStyle(fontSize = 26.sp, color = Muted))
-                    Spacer(Modifier.height(24.dp))
-                    ProgressTrack(prepping.progress, Modifier.width(480.dp))
-                    if (prepping.status == "queued") Text("Waiting for the song before it", style = TextStyle(fontSize = 16.sp, color = Muted), modifier = Modifier.padding(top = 10.dp))
+                    Text(prepStatus(prepping).uppercase(), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = Lime))
+                    Spacer(Modifier.height(10.dp))
+                    Text(prepping.title, style = TextStyle(fontSize = 45.sp, fontWeight = FontWeight.Bold, color = Ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(prepping.artist, style = TextStyle(fontSize = 18.sp, color = Muted))
+                    Spacer(Modifier.height(17.dp))
+                    ProgressTrack(prepping.progress, Modifier.width(340.dp))
+                    if (prepping.status == "queued") Text("Waiting for the song before it", style = TextStyle(fontSize = 12.sp, color = Muted), modifier = Modifier.padding(top = 10.dp))
                 } else if (classic) {
-                    Text("곡번호를 눌러 주세요", style = TextStyle(fontSize = 54.sp, fontWeight = FontWeight.Black, color = Ink))
-                    Text("DIAL A SONG NUMBER ON THE REMOTE", style = TextStyle(fontSize = 18.sp, letterSpacing = 3.sp, color = Muted))
-                    Spacer(Modifier.height(24.dp))
-                    Lcd(dial.ifEmpty { "" }.padEnd(5, ' '), 64)
+                    Text("곡번호를 눌러 주세요", style = TextStyle(fontSize = 38.sp, fontWeight = FontWeight.Black, color = Ink))
+                    Text("DIAL A SONG NUMBER ON THE REMOTE", style = TextStyle(fontSize = 13.sp, letterSpacing = 2.sp, color = Muted))
+                    Spacer(Modifier.height(17.dp))
+                    Lcd(dial.ifEmpty { "" }.padEnd(5, ' '), 45)
                 } else {
-                    Text(buildAnnotated("Pick a ", "song."), style = TextStyle(fontSize = 104.sp, fontWeight = FontWeight.Bold, color = Ink, letterSpacing = (-4).sp))
+                    Text(buildAnnotated("Pick a ", "song."), style = TextStyle(fontSize = 73.sp, fontWeight = FontWeight.Bold, color = Ink, letterSpacing = (-3).sp))
                 }
                 if (prepping == null && !(s.timeUp && classic)) {
-                    Spacer(Modifier.height(36.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(36.dp)) {
-                        Qr(remoteUrl, 230.dp)
+                    Spacer(Modifier.height(25.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(25.dp)) {
+                        Qr(remoteUrl, 160.dp)
                         Column {
-                            Text("Scan to add songs", style = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink))
-                            Text(remoteUrl, style = TextStyle(fontSize = 20.sp, color = Lime), modifier = Modifier.padding(vertical = 10.dp))
-                            Text("Make sure you’re on the same Wi‑Fi as this TV", style = TextStyle(fontSize = 17.sp, color = Muted))
+                            Text("Scan to add songs", style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink))
+                            Text(remoteUrl, style = TextStyle(fontSize = 14.sp, color = Lime), modifier = Modifier.padding(vertical = 7.dp))
+                            Text("Make sure you’re on the same Wi‑Fi as this TV", style = TextStyle(fontSize = 12.sp, color = Muted))
                         }
                     }
                 }
             }
             QueueCard(s, prepping, Modifier.align(Alignment.TopEnd).padding(edge))
-            if (prepping != null) Qr(remoteUrl, 130.dp, Modifier.align(Alignment.BottomEnd).padding(edge))
+            if (prepping != null) Qr(remoteUrl, 91.dp, Modifier.align(Alignment.BottomEnd).padding(edge))
         }
 
         // ---- between songs ----
         if (current != null && waiting) {
-            val left = (s.transitionUntil - (nowTick.doubleValue + s.serverTime - s.receivedAt)).coerceAtLeast(0.0)
+            val left = (stage.startsAt(s) - (nowTick.doubleValue + s.serverTime - s.receivedAt)).coerceAtLeast(0.0)
             if (classic) ClassicBoard(s, current, left, Modifier.align(Alignment.Center))
             else UpNext(current, left, Modifier.align(Alignment.Center))
         }
@@ -221,9 +225,9 @@ fun StageScreen(client: KtvClient, stage: Stage) {
             val intro by remember(sheet) { derivedStateOf { introEnd >= 3 && time.doubleValue < introEnd } }
             AnimatedVisibility(intro, enter = fadeIn(), exit = fadeOut(tween(600)), modifier = Modifier.align(Alignment.Center)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (classic) current.number?.let { Lcd(it.toString(), 40) }
-                    Text(current.title, style = TextStyle(fontSize = 76.sp, fontWeight = FontWeight.Bold, color = Ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(if (classic) "원곡 ${current.artist}" else current.artist, style = TextStyle(fontSize = 30.sp, color = Muted))
+                    if (classic) current.number?.let { Lcd(it.toString(), 28) }
+                    Text(current.title, style = TextStyle(fontSize = 53.sp, fontWeight = FontWeight.Bold, color = Ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(if (classic) "원곡 ${current.artist}" else current.artist, style = TextStyle(fontSize = 21.sp, color = Muted))
                 }
             }
             if (!classic && !intro) Column(Modifier.align(Alignment.TopStart).padding(edge)) {
@@ -231,14 +235,14 @@ fun StageScreen(client: KtvClient, stage: Stage) {
                 Text(current.title, style = TextStyle(fontSize = 22.sp, color = Ink.copy(alpha = 0.85f)))
             }
             val lyricsWidth = minOf(w * 0.9f, maxOf(w * 0.57f, 550.dp))
-            Box(Modifier.align(if (hasVideo) Alignment.BottomCenter else Alignment.Center).padding(bottom = if (hasVideo) 110.dp else 0.dp).width(lyricsWidth)) {
+            Box(Modifier.align(if (hasVideo) Alignment.BottomCenter else Alignment.Center).padding(bottom = if (hasVideo) 76.dp else 0.dp).width(lyricsWidth)) {
                 if (sheet.lines.isEmpty()) {
                     if (!intro) Text("No synced lyrics for this song. Pick some from the remote: Lyrics language…", style = TextStyle(fontSize = 24.sp, color = Muted),
                         modifier = Modifier.align(Alignment.Center))
                 } else LyricsView(sheet, if (classic) "two" else s.lyricMode, s.guide, s.lyricScale, hasVideo, classic, time, lyricsWidth)
             }
             BottomBar(s, current, time, Modifier.align(Alignment.BottomCenter))
-            QueueCard(s, null, Modifier.align(Alignment.TopEnd).padding(edge), pillOnly = true)
+            QueueCard(s, null, Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 14.dp), pillOnly = true)
             Qr(remoteUrl, 96.dp, Modifier.align(Alignment.BottomEnd).padding(end = edge, bottom = 84.dp))
         }
 
@@ -270,10 +274,10 @@ private fun buildAnnotated(a: String, b: String) = androidx.compose.ui.text.buil
 private fun Connecting(link: Link, server: String) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Connecting to KTVibes", style = TextStyle(fontSize = 44.sp, fontWeight = FontWeight.Bold, color = Ink))
-            Text(server, style = TextStyle(fontSize = 22.sp, color = Lime), modifier = Modifier.padding(12.dp))
-            Text(if (link == Link.LOST) "Can’t reach the PC yet. Is KTVibes running there?" else "Press ▼ or Menu for settings",
-                style = TextStyle(fontSize = 18.sp, color = Muted))
+            Text("Connecting to KTVibes", style = TextStyle(fontSize = 31.sp, fontWeight = FontWeight.Bold, color = Ink))
+            Text(server, style = TextStyle(fontSize = 15.sp, color = Lime), modifier = Modifier.padding(8.dp))
+            Text(if (link == Link.LOST) "Can’t reach the PC yet. Is KTVibes running there?" else "Press Back or Menu for settings",
+                style = TextStyle(fontSize = 13.sp, color = Muted))
         }
     }
 }
@@ -293,50 +297,50 @@ fun ProgressTrack(progress: Double?, modifier: Modifier = Modifier) {
 private fun QueueCard(s: RoomState, prepping: Item?, modifier: Modifier, pillOnly: Boolean = false) {
     val listed = s.upcoming.filter { it !== prepping && it.key != prepping?.key }
     if (listed.isEmpty()) return
-    Column(modifier.widthIn(max = 380.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xBF1C211E)).border(1.dp, Color(0x17FFFFFF), RoundedCornerShape(18.dp))
-        .padding(horizontal = 20.dp, vertical = 14.dp)) {
+    // The NEXT pill during a song is 75% of the old size; the queue card on the empty stage 70%.
+    val k = if (pillOnly) 0.75f else 0.7f
+    Column(modifier.widthIn(max = (380 * k).dp).clip(RoundedCornerShape((18 * k).dp)).background(Color(0xBF1C211E)).border(1.dp, Color(0x17FFFFFF), RoundedCornerShape((18 * k).dp))
+        .padding(horizontal = (20 * k).dp, vertical = (14 * k).dp)) {
         if (pillOnly) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("NEXT  ", style = TextStyle(fontSize = 12.sp, letterSpacing = 2.sp, color = Lime, fontWeight = FontWeight.Bold))
-                Text(listed[0].title, style = TextStyle(fontSize = 18.sp, color = Ink, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text("NEXT  ", style = TextStyle(fontSize = (12 * k).sp, letterSpacing = 2.sp, color = Lime, fontWeight = FontWeight.Bold))
+                Text(listed[0].title, style = TextStyle(fontSize = (18 * k).sp, color = Ink, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false))
-                if (listed.size > 1) Text("  +${listed.size - 1}", style = TextStyle(fontSize = 16.sp, color = Muted))
+                if (listed.size > 1) Text("  +${listed.size - 1}", style = TextStyle(fontSize = (16 * k).sp, color = Muted))
             }
             return@Column
         }
-        Text(if (prepping != null) "UP NEXT" else "QUEUE", style = TextStyle(fontSize = 12.sp, letterSpacing = 2.sp, color = Lime, fontWeight = FontWeight.Bold))
-        Spacer(Modifier.height(8.dp))
+        Text(if (prepping != null) "UP NEXT" else "QUEUE", style = TextStyle(fontSize = (12 * k).sp, letterSpacing = 2.sp, color = Lime, fontWeight = FontWeight.Bold))
+        Spacer(Modifier.height((8 * k).dp))
         listed.take(3).forEachIndexed { n, i ->
-            Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${s.upcoming.indexOf(i) + 1}", style = TextStyle(fontSize = 16.sp, color = Muted), modifier = Modifier.width(28.dp))
+            Row(Modifier.padding(vertical = (5 * k).dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("${s.upcoming.indexOf(i) + 1}", style = TextStyle(fontSize = (16 * k).sp, color = Muted), modifier = Modifier.width((28 * k).dp))
                 Column {
-                    Text(i.title, style = TextStyle(fontSize = 18.sp, color = Ink, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(if (i.status == "ready") i.artist else prepStatus(i), style = TextStyle(fontSize = 14.sp, color = if (i.status == "error") Color(0xFFFFAAA2) else Muted), maxLines = 1)
+                    Text(i.title, style = TextStyle(fontSize = (18 * k).sp, color = Ink, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (i.status == "ready") i.artist else prepStatus(i), style = TextStyle(fontSize = (14 * k).sp, color = if (i.status == "error") Color(0xFFFFAAA2) else Muted), maxLines = 1)
                 }
             }
         }
-        if (listed.size > 3) Text("+${listed.size - 3} more", style = TextStyle(fontSize = 14.sp, color = Muted))
+        if (listed.size > 3) Text("+${listed.size - 3} more", style = TextStyle(fontSize = (14 * k).sp, color = Muted))
     }
 }
 
+/** Who's up next, for a second between songs: half the size of the web TV's card. */
 @Composable
 private fun UpNext(item: Item, left: Double, modifier: Modifier) {
     var total by remember(item.key) { mutableDoubleStateOf(left) }
     if (left > total) total = left
-    Row(modifier.clip(RoundedCornerShape(28.dp)).background(Color(0xD91C211E)).padding(28.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-        Thumb(item.id, Modifier.size(320.dp, 180.dp).clip(RoundedCornerShape(16.dp)))
-        Column(Modifier.widthIn(max = 560.dp)) {
-            Text("UP NEXT", style = TextStyle(fontSize = 14.sp, letterSpacing = 3.sp, color = Lime, fontWeight = FontWeight.Bold))
-            Text(item.title, style = TextStyle(fontSize = 52.sp, color = Ink, fontWeight = FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(item.artist, style = TextStyle(fontSize = 26.sp, color = Muted))
+    Row(modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xD91C211E)).padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Thumb(item.id, Modifier.size(160.dp, 90.dp).clip(RoundedCornerShape(8.dp)))
+        Column(Modifier.widthIn(max = 280.dp)) {
+            Text("UP NEXT", style = TextStyle(fontSize = 9.sp, letterSpacing = 2.sp, color = Lime, fontWeight = FontWeight.Bold))
+            Text(item.title, style = TextStyle(fontSize = 26.sp, color = Ink, fontWeight = FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(item.artist, style = TextStyle(fontSize = 13.sp, color = Muted))
         }
-        Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize()) {
-                drawCircle(Color(0xFF343A36), style = Stroke(6.dp.toPx()))
-                drawArc(Lime, -90f, 360f * (if (total > 0) (left / total).toFloat() else 0f), false, style = Stroke(6.dp.toPx()))
-            }
-            Text("${ceil(left).toInt()}", style = TextStyle(fontSize = 38.sp, color = Ink, fontWeight = FontWeight.Bold))
+        Canvas(Modifier.size(28.dp)) {
+            drawCircle(Color(0xFF343A36), style = Stroke(3.dp.toPx()))
+            drawArc(Lime, -90f, 360f * (if (total > 0) (left / total).toFloat() else 0f), false, style = Stroke(3.dp.toPx()))
         }
     }
 }

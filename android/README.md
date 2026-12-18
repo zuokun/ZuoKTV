@@ -11,7 +11,7 @@ A native TV app for KTVibes. The **PC keeps doing the heavy work** (YouTube down
    Choose **Install**.
 4. Open **ZuoKTV** from the home screen. It searches the network for the PC; pick it, or type the address KTVibes printed (for example `192.168.1.20:8765`).
 
-Updating: press ▼ for settings and choose **Update app**. The first time, Android asks you to allow ZuoKTV to install apps; allow it and press **Update app** again. You can also install the new APK with Downloader as above; it installs over the old one and keeps your settings.
+Updating: press Back for settings and choose **Update app**. The first time, Android asks you to allow ZuoKTV to install apps; allow it and press **Update app** again. You can also install the new APK with Downloader as above; it installs over the old one and keeps your settings.
 
 Using `adb` from the PC instead: turn on **Network debugging** in the Shield's developer options, then run `adb connect <shield-ip>` and `adb install -r ZuoKTV.apk`.
 
@@ -20,10 +20,12 @@ Using `adb` from the PC instead: turn on **Network debugging** in the Shield's d
 | Button | Does |
 |---|---|
 | OK / Play-Pause | Pause or resume |
-| ▲ | Cycle the pronunciation guide |
-| ▼ or Menu | Settings: lyrics layout, video, skip, reconnect, change PC, update the app |
+| ▶ | Vocals 100% → 50% → 0% |
+| ◀ | Cycle the pronunciation guide |
+| ▲ / ▼ | TV volume up / down (10% steps, up to 150%) |
 | Fast-forward / Next | Skip the song |
-| Back | Leave the app |
+| Back, Menu, or hold OK | Settings panel on the right (the song keeps playing); Back again closes it |
+| Home | Leave the app |
 
 ## How it works
 

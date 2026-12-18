@@ -167,10 +167,10 @@ fun LyricsView(sheet: Sheet, mode: String, guide: String, scale: Double, hasVide
             (min(1f, roomPx / max(1f, widest) * 0.98f)).coerceAtLeast(0.7f)
         }
         val size = (baseSize * fit).sp
-        Column(Modifier.fillMaxWidth().alpha(if (waitingIntro && dotsFor.second.isEmpty()) 0f else 1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().alpha(if (waitingIntro && dotsFor.second.isEmpty()) 0f else 1f), verticalArrangement = Arrangement.spacedBy(0.dp)) {
             for (slot in 0..1) {
                 val i = shown.firstOrNull { sheet.slots[it] == slot }
-                Box(Modifier.fillMaxWidth().heightIn(min = (size.value * if (guide != "off") 2.0f else 1.6f).dp),
+                Box(Modifier.fillMaxWidth().heightIn(min = (size.value * if (guide != "off") 1.7f else 1.3f).dp),
                     contentAlignment = if (slot == 0) Alignment.CenterStart else Alignment.CenterEnd) {
                     AnimatedContent(targetState = i, transitionSpec = {
                         (fadeIn(tween(480, 110)) + slideInVertically(tween(480, 110)) { it / 4 }) togetherWith
