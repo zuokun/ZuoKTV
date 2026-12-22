@@ -170,13 +170,15 @@ def lrclib_failed(exc: Exception) -> HTTPException:
                          headers={"Retry-After": str(wait)})
 
 @app.get("/api/songs/{video_id}/lyrics")
-async def lyric_options(video_id: str, q: str = Query("", max_length=200)):
-    """Every LRCLIB (and NetEase) version that fits the song, best first, so the remote can pick a language or edition.
-    With `q`, a free-text search instead, for songs the automatic lookup missed or got wrong."""
+async def lyric_options(video_id: str, q: str = Query("", max_length=200), netease: bool = False):
+    """Every LRCLIB version that fits the song, best first, so the remote can pick a language or edition.
+    With `q`, a free-text search instead, for songs the automatic lookup missed or got wrong.
+    Both turn to NetEase only when LRCLIB has nothing; `netease` with `q` searches NetEase alone."""
     folder, meta = song_meta(video_id)
     current = (folder / "lyrics.lrc").read_text(encoding="utf-8") if (folder / "lyrics.lrc").is_file() else ""
     try:
-        found = await (lyrics.search(q.strip(), meta["duration"]) if q.strip() else
+        found = await (lyrics.search_netease(q.strip(), meta["duration"]) if netease and q.strip() else
+                       lyrics.search(q.strip(), meta["duration"]) if q.strip() else
                        lyrics.candidates(meta["artist"], meta["title"], meta["duration"], (meta.get("source_title") or "",), exhaustive=True))
     except Exception as exc:
         raise lrclib_failed(exc) from exc

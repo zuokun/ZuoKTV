@@ -73,6 +73,27 @@ class NetEaseTests(unittest.TestCase):
         with patch('ktvibes.lyrics.lrclib', Lrclib), patch('ktvibes.netease.find', never):
             self.assertEqual(asyncio.run(lyrics.fetch('周杰倫', '晴天', 269))['raw'], hit['syncedLyrics'])
 
+    def test_picker_and_search_ask_netease_only_when_lrclib_has_nothing(self):
+        from ktvibes import lyrics
+        hit = {'id': 1, 'trackName': '晴天', 'duration': 269, 'syncedLyrics': '[00:10.00]故事的小黃花'}
+        records, asked = [hit], []
+        class Lrclib:
+            def __init__(self, *a, **k): pass
+            async def __aenter__(self): return self
+            async def __aexit__(self, *a): pass
+            async def get(self, path, params=None):
+                return httpx.Response(404 if path == '/api/get' else 200, json=records, request=httpx.Request('GET', 'https://lrclib.net' + path))
+        async def find(queries, duration=None):
+            asked.append(queries)
+            return [dict(hit, id='ne:5', source='NetEase')]
+        with patch('ktvibes.lyrics.lrclib', Lrclib), patch('ktvibes.netease.find', find):
+            picker = lambda: [c['id'] for c in asyncio.run(lyrics.candidates('周杰倫', '晴天', 269, exhaustive=True))]
+            search = lambda: [c['id'] for c in asyncio.run(lyrics.search('晴天', 269))]
+            self.assertEqual((picker(), search(), asked), ([1], [1], []))
+            self.assertEqual([c['id'] for c in asyncio.run(lyrics.search_netease('晴天', 269))], ['ne:5'])
+            records.clear()
+            self.assertEqual((picker(), search()), (['ne:5'], ['ne:5']))
+
 
 if __name__ == '__main__':
     unittest.main()

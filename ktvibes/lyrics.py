@@ -3,8 +3,11 @@ import asyncio
 import functools
 import itertools
 import json
+import logging
 import re
 import sys
+
+log = logging.getLogger(__name__)
 
 STAMP = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\]")
 VOICE = re.compile(r"(v\d+):\s*")
@@ -571,22 +574,26 @@ def lrclib():
     return httpx.AsyncClient(base_url="https://lrclib.net", timeout=20, headers={"User-Agent": "ZuoKTV/0.2 (home karaoke)"})
 
 async def search(query: str, duration: float) -> list[dict]:
-    """Free-text search of LRCLIB and NetEase for the remote, when the automatic lookup found nothing or the wrong song.
-    Any synced record qualifies; the closest in length to the song comes first."""
-    from . import netease
-    backup = asyncio.create_task(netease.find([query]))
+    """Free-text LRCLIB search for the remote, when the automatic lookup found nothing or the wrong song.
+    Any synced record qualifies; the closest in length to the song comes first. NetEase is asked only if LRCLIB has none."""
+    found, failure = [], None
     try:
         async with lrclib() as client:
             response = await client.get("/api/search", params={"q": query})
             response.raise_for_status()
-        found = response.json()
-    except Exception:
-        if not await backup:
-            raise
-        found = []
-    found += await backup
-    synced = [c for c in found if STAMP.search(c.get("syncedLyrics") or "")]
-    return sorted(synced, key=lambda c: abs(float(c.get("duration") or 0) - duration))[:20]
+        found = [c for c in response.json() if STAMP.search(c.get("syncedLyrics") or "")]
+    except Exception as error:
+        failure = error
+    if not found:
+        found = await search_netease(query, duration)
+        if failure and not found:
+            raise failure
+    return sorted(found, key=lambda c: abs(float(c.get("duration") or 0) - duration))[:20]
+
+async def search_netease(query: str, duration: float) -> list[dict]:
+    """The same search on NetEase alone, for the remote's "Search NetEase" button."""
+    from . import netease
+    return sorted(await netease.find([query]), key=lambda c: abs(float(c.get("duration") or 0) - duration))
 
 async def record(record_id: int | str) -> dict | None:
     """One record by id, as listed by candidates() or search(): LRCLIB's number, or NetEase's "ne:<id>"."""
@@ -639,12 +646,14 @@ async def lookup(artist: str, title: str, duration: float, hints: tuple[str, ...
                         await asyncio.sleep(1 + attempt)
     except httpx.TransportError as error:  # LRCLIB unreachable: NetEase may still have the song
         failure = error
-    # NetEase is the backup: asked when LRCLIB has nothing good, and always for the picker's full list.
-    if exhaustive or not any(map(good, found)):
+    # NetEase is the backup: asked only when LRCLIB has nothing good.
+    if not any(map(good, found)):
+        if failure:
+            log.warning("LRCLIB lookup failed, trying NetEase: %r", failure)
         from . import netease
         backup = await netease.find(list(dict.fromkeys([f"{a} {t}" for a in artists[:2] for t in titles[:2]] + titles[:1])), duration)
         found += backup
-        if backup and not any(map(good, found[:-len(backup)])):
+        if any(fits(c, duration) for c in backup):
             failure = None  # NetEase answered, so LRCLIB's trouble need not stop the song
     # The picker shows every version, so a cut-short list would mislead; the automatic lookup uses what it has.
     if failure and (not found or limited and exhaustive):

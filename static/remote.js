@@ -664,13 +664,13 @@ async function pickLyrics(song){
   tick();hold=setInterval(tick,1000);
  }
  let latest=0;  // a slow earlier lookup must not replace newer results
- async function show(query){
+ async function show(query,netease=false){
   const mine=++latest;
-  const wait=el('p',query?'Searching…':'Looking up every version…','muted lyric-wait'),bar=el('span',undefined,'pbar busy classic-only');
+  const wait=el('p',netease?'Searching NetEase…':query?'Searching…':'Looking up every version…','muted lyric-wait'),bar=el('span',undefined,'pbar busy classic-only');
   for(let i=0;i<40;i++){const cell=el('i');cell.style.animationDelay=`${(i*.045).toFixed(3)}s`;bar.append(cell);}
   wait.append(el('span',query?'검색 중':'모든 가사 버전을 찾는 중','classic-only'),bar);list.replaceChildren(wait);
   try{
-   const options=await api(`/api/songs/${song.id}/lyrics${query?`?q=${encodeURIComponent(query)}`:''}`);
+   const options=await api(`/api/songs/${song.id}/lyrics${query?`?q=${encodeURIComponent(query)}${netease?'&netease=1':''}`:''}`);
    if(mine!==latest)return;
    const none=el('p',undefined,'muted lyric-none');none.append(el('b','싱크 가사를 못 찾았어요','classic-only'),query?'Nothing found. Try fewer words, or the title in its original language.':'No synced lyrics found automatically. Try a search above.');
    list.replaceChildren(...(options.length?[]:[none]));
@@ -691,6 +691,8 @@ async function pickLyrics(song){
     if(query||first||o.current)list.append(b);else extra.push(b);
    }
    if(extra.length){const all=el('button',undefined,'lyric-all');all.append(el('span',`${options.length}개 모두 보기 · `,'classic-only'),`Show all ${options.length} versions`);all.onclick=()=>{all.replaceWith(...extra);};list.append(all);}
+   // NetEase is asked by itself only when LRCLIB has nothing; this is for when what LRCLIB has is wrong.
+   if(options.length&&!options.some(o=>o.source==='NetEase')){const more=el('button','Not right? Search NetEase','lyric-all lyric-netease');more.onclick=()=>show(input.value.trim()||`${song.artist} ${song.title}`,true);list.append(more);}
   }catch(error){if(mine!==latest)return;list.replaceChildren(el('p',error.message,'error'));if(error.retryAfter)holdOff(error.retryAfter);}
  }
  show('');
