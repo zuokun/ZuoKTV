@@ -23,6 +23,7 @@
   - Chinese: pinyin, and Hangul.
   - Cantonese: jyutping. Songs written in Cantonese switch to it automatically.
   - Taiwanese (台語): Tâi-lô, chosen with the 台 button.
+- Chinese lyrics and song names can be shown as written, in simplified (简体) or in traditional (繁體) characters: Settings › Lyrics › Chinese.
   - Korean: romanization of the sung pronunciation.
   - Japanese: romaji, or kana (furigana over the kanji).
   - English: Hangul.

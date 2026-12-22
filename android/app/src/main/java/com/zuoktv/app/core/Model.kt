@@ -100,6 +100,7 @@ data class RoomState(
     val guide: String, val guides: List<String>, val lyricScale: Double, val videoMode: String, val lyricMode: String, val theme: String,
     val roomEnds: Double?, val timeUp: Boolean, val speed: Double, val key: Int, val seekId: Int, val position: Double,
     val transitionUntil: Double, val serverTime: Double, val revision: Int, val receivedAt: Double,
+    val chinese: String = "original",  // original | simplified | traditional; the server already converts what it sends
 ) {
     companion object {
         fun fromJson(o: JsonObject, now: Double) = RoomState(
@@ -108,7 +109,7 @@ data class RoomState(
             (o["guides"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }, o.d("lyric_scale") ?: 1.5,
             o.s("video_mode") ?: "show", o.s("lyric_mode") ?: "two", o.s("theme") ?: "default", o.d("room_ends"), o.b("time_up") ?: false,
             o.d("speed") ?: 1.0, o.i("key") ?: 0, o.i("seek_id") ?: 0, o.d("position") ?: 0.0, o.d("transition_until") ?: 0.0,
-            o.d("server_time") ?: now, o.i("revision") ?: 0, now,
+            o.d("server_time") ?: now, o.i("revision") ?: 0, now, o.s("chinese") ?: "original",
         )
     }
 }

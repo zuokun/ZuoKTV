@@ -8,9 +8,9 @@ import re
 import time
 import uuid
 from . import songbook
-from .lyrics import GUIDE_SLOTS, cantonese
+from .lyrics import CHINESE, GUIDE_SLOTS, cantonese, chinese_lines, chinese_script
 
-DISPLAY = {"video_mode": ("show", "blur", "hide"), "lyric_mode": ("two", "scroll", "off"), "theme": ("default", "classic")}
+DISPLAY = {"video_mode": ("show", "blur", "hide"), "lyric_mode": ("two", "scroll", "off"), "theme": ("default", "classic"), "chinese": CHINESE}
 def following(options, current):
     """The option after `current`, wrapping round: what a "cycle" control switches to."""
     return options[(options.index(current) + 1) % len(options)]
@@ -47,6 +47,8 @@ class State:
         self.lyric_scale = 1.5
         self.video_mode = "show"  # show | blur | hide: blur suits lyric videos, whose own lyrics clash
         self.lyric_mode = "two"  # two (classic two-line KTV) | scroll | off
+        self.chinese = "original"  # original | simplified | traditional: how Chinese lyrics and names are shown
+        self._shown = (None, None, None)  # (lyrics, mode, converted): the last conversion, reused until either changes
         self.theme = "default"  # default | classic (Korean noraebang look, with a room timer)
         self.room_ends = None  # unix time a Classic room's singing time runs out
         self.speed = 1.0  # playback tempo, 0.5-1.5; pitch is kept
@@ -77,11 +79,32 @@ class State:
     def time_up(self):
         return self.room_ends is not None and time.time() >= self.room_ends
 
+    def shown_lyrics(self, lines):
+        """Lyrics as the screens show them: Chinese characters in the room's chosen form."""
+        if self.chinese == "original" or not lines:
+            return lines
+        source, mode, converted = self._shown
+        if source is not lines or mode != self.chinese:
+            converted = chinese_lines(lines, self.chinese)
+            self._shown = (lines, self.chinese, converted)
+        return converted
+
+    def shown(self, item, lyrics=True):
+        """An item as the screens show it: without lyrics unless asked, Chinese names in the chosen form."""
+        if item is None:
+            return None
+        out = item if lyrics else {k: v for k, v in item.items() if k != "lyrics"}
+        if self.chinese != "original":
+            out = {**out, **{k: chinese_script(out[k], self.chinese) for k in ("artist", "title", "event") if isinstance(out.get(k), str)}}
+            if lyrics and out.get("lyrics"):
+                out["lyrics"] = self.shown_lyrics(item["lyrics"])
+        return out
+
     def snapshot(self, lyrics=True):
         """Lyrics are large and only the TV draws them, so broadcasts leave them out (see broadcast)."""
-        brief = lambda item: item if lyrics or item is None else {k: v for k, v in item.items() if k != "lyrics"}
+        brief = lambda item: self.shown(item, lyrics)
         return {"current": brief(self.current), "upcoming": [brief(i) for i in self.upcoming], "playing": self.playing,
-                "offset": self.offset, "vocal": self.vocal, "music": self.music, "guide": self.guide, "guides": self.guides(), "lyric_scale": self.lyric_scale, "video_mode": self.video_mode, "lyric_mode": self.lyric_mode, "theme": self.theme, "room_ends": self.room_ends, "time_up": self.time_up(), "speed": self.speed, "key": self.key, "seek_id": self.seek_id, "position": self.position,
+                "offset": self.offset, "vocal": self.vocal, "music": self.music, "guide": self.guide, "guides": self.guides(), "lyric_scale": self.lyric_scale, "video_mode": self.video_mode, "lyric_mode": self.lyric_mode, "chinese": self.chinese, "theme": self.theme, "room_ends": self.room_ends, "time_up": self.time_up(), "speed": self.speed, "key": self.key, "seek_id": self.seek_id, "position": self.position,
                 "transition_until": self.transition_until, "server_time": time.time(),
                 "player_connected": self.player is not None, "player_audio": self.player is not None and self.audio,
                 "revision": self.revision, "build": self.build}
@@ -96,6 +119,7 @@ class State:
         # Before play history existed, fall back to whatever seed() knows (e.g. cache timestamps).
         self.played = saved["played"] if isinstance(saved.get("played"), dict) else seed()
         self.theme = saved.get("theme") if saved.get("theme") in DISPLAY["theme"] else "default"
+        self.chinese = saved.get("chinese") if saved.get("chinese") in CHINESE else "original"
         self.room_ends = float(saved["room_ends"]) if self.theme == "classic" and isinstance(saved.get("room_ends"), (int, float)) else None
         entries = saved.get("upcoming", [])
         if saved.get("current"):
@@ -113,7 +137,7 @@ class State:
         brief = lambda i: {"id": i["id"], "artist": i["artist"], "title": i["title"]}
         data = {"current": self.current and {**brief(self.current), "position": self.position},
                 "upcoming": [brief(i) for i in self.upcoming if i["status"] != "error"], "played": self.played,
-                "theme": self.theme, "room_ends": self.room_ends}
+                "theme": self.theme, "chinese": self.chinese, "room_ends": self.room_ends}
         temporary = self.path.with_suffix(".tmp")
         temporary.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         temporary.replace(self.path)
@@ -133,7 +157,7 @@ class State:
                 # A TV gets the current song's lyrics once per song (and again after reconnecting).
                 out = message
                 if key and self.clients.get(ws) == "tv" and self.lyrics_sent.get(ws) != key:
-                    out = {**message, "current": {**message["current"], "lyrics": self.current["lyrics"]}}
+                    out = {**message, "current": {**message["current"], "lyrics": self.shown_lyrics(self.current["lyrics"])}}
                 if await self.send(ws, out):
                     self.lyrics_sent[ws] = key
             await asyncio.gather(*(deliver(ws) for ws in list(self.clients)))
@@ -327,6 +351,8 @@ class State:
                 raise ValueError(f"Unknown {action.replace('_', ' ')}")
             if action == "lyric_mode" and self.theme == "classic":
                 value = "two"  # Classic always shows two lines (a TV restoring its own setting must not fail)
+            if action == "chinese" and value != self.chinese:
+                self.lyrics_sent.clear()  # every TV needs the lyrics again in the new form
             setattr(self, action, value)
             if action == "theme":
                 if value == "classic":

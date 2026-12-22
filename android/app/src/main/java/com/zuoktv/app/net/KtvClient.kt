@@ -117,10 +117,10 @@ class KtvClient(context: Context, private val scope: CoroutineScope) {
     }
 
     // Like the web TV's localStorage: this screen's display settings come back each time it connects.
-    private val settingKeys = listOf("lyric_scale", "vocal", "guide", "video_mode", "lyric_mode")
+    private val settingKeys = listOf("lyric_scale", "vocal", "guide", "video_mode", "lyric_mode", "chinese")
     private fun valueOf(s: RoomState, key: String): JsonPrimitive = when (key) {
         "lyric_scale" -> JsonPrimitive(s.lyricScale); "vocal" -> JsonPrimitive(s.vocal); "guide" -> JsonPrimitive(s.guide)
-        "video_mode" -> JsonPrimitive(s.videoMode); else -> JsonPrimitive(s.lyricMode)
+        "video_mode" -> JsonPrimitive(s.videoMode); "chinese" -> JsonPrimitive(s.chinese); else -> JsonPrimitive(s.lyricMode)
     }
     private fun remember(s: RoomState) {
         val e = prefs.edit()

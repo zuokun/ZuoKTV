@@ -15,9 +15,10 @@ class TaigiGuideTests(unittest.TestCase):
 
     def test_words_read_in_context(self):
         from ktvibes import lyrics
-        line = {'t': 0, 'text': '一個人想著一個人', 'units': [[c, 0, 1] for c in '一個人想著一個人']}
+        # 人 is jîn inside the word 人生 but lâng on its own.
+        line = {'t': 0, 'text': '人生的人', 'units': [[c, 0, 1] for c in '人生的人']}
         lyrics.add_taigi([line])
-        self.assertEqual(' '.join(u[8] for u in line['units']), 'tsi̍t kò lâng siūnn tio̍h tsi̍t kò lâng')
+        self.assertEqual([u[8] for u in line['units']], ['jîn', 'sing', 'ê', 'lâng'])
 
 
 if __name__ == '__main__':

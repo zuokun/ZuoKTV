@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
                 MenuButton("Cycle pronunciation guide") { client.send("guide") { put("value", "cycle") } }
                 MenuButton("Lyrics: ${state?.lyricMode ?: ""} (change)") { client.send("lyric_mode") { put("value", "cycle") } }
                 MenuButton("Video: ${state?.videoMode ?: ""} (change)") { client.send("video_mode") { put("value", "cycle") } }
+                MenuButton("Chinese: ${CHINESE_NAMES[state?.chinese] ?: "Original"} (change)") { client.send("chinese") { put("value", "cycle") } }
                 MenuButton("Skip song") { client.send("skip"); screen.value = "stage" }
                 MenuButton("Reconnect") { client.connect(); screen.value = "stage" }
                 MenuButton("Change PC") { client.disconnect(); screen.value = "setup" }
@@ -183,3 +184,5 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 }
+
+private val CHINESE_NAMES = mapOf("original" to "Original", "simplified" to "简体 Simplified", "traditional" to "繁體 Traditional")

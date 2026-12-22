@@ -189,7 +189,7 @@ def add_jyutping(lines: list[dict]) -> list[dict]:
             put(unit, 5, " ".join(filter(None, sounds)))
     return lines
 
-HAN = re.compile(r"[\u3400-\u9fff\uf900-\ufaff\U00020000-\U0002ffff]+")
+HAN_RUN = re.compile(r"[\u3400-\u9fff\uf900-\ufaff\U00020000-\U0002ffff]+")  # a run of Chinese characters
 @functools.cache
 def taibun():
     from taibun import Converter
@@ -198,7 +198,7 @@ def taibun():
 def taigi_readings(text: str) -> list[str]:
     """One Tâi-lô syllable per Han character in text ("" where it has none); words first, so readings fit their context."""
     out = []
-    for run in HAN.findall(text):
+    for run in HAN_RUN.findall(text):
         sounds = re.split(r"[\s-]+", taibun().get(run).strip())
         if len(sounds) != len(run):
             sounds = [taibun().get(ch).strip() for ch in run]
@@ -209,13 +209,51 @@ def add_taigi(lines: list[dict]) -> list[dict]:
     """Store Taiwanese Hokkien in Tâi-lô as unit[8] for Chinese characters, for the "taigi" guide."""
     for line in lines:
         units = line.get("units")
-        if not units or line.get("lang") == "ja" or not HAN.search(line["text"]):
+        if not units or line.get("lang") == "ja" or not HAN_RUN.search(line["text"]):
             continue
         readings = iter(taigi_readings("".join(u[0] for u in units)))
         for unit in units:
-            sounds = [next(readings, "") for _ in "".join(HAN.findall(unit[0]))]
+            sounds = [next(readings, "") for _ in "".join(HAN_RUN.findall(unit[0]))]
             put(unit, 8, " ".join(filter(None, sounds)))
     return lines
+
+CHINESE = ("original", "simplified", "traditional")  # how Chinese characters are shown
+
+@functools.cache
+def opencc(mode: str):
+    from opencc import OpenCC
+    return OpenCC({"simplified": "t2s", "traditional": "s2t"}[mode])
+
+def chinese_script(text: str, mode: str) -> str:
+    """text with its Chinese characters in simplified or traditional form ("original" leaves it alone)."""
+    if mode not in ("simplified", "traditional") or not text or not HAN_RUN.search(text) or KANA_CHARS.search(text):
+        return text  # kana marks Japanese, whose kanji stay as written
+    return opencc(mode).convert(text)
+
+def chinese_lines(lines: list[dict], mode: str) -> list[dict]:
+    """A copy of timed lyrics with Chinese shown as mode; Japanese lines keep their kanji, and guides are untouched."""
+    if mode not in ("simplified", "traditional"):
+        return lines
+    out = []
+    for line in lines:
+        if line.get("lang") == "ja" or KANA_CHARS.search(line.get("text") or "") or not HAN_RUN.search(line.get("text") or ""):
+            out.append(line)
+            continue
+        copy = {**line, "text": chinese_script(line["text"], mode)}
+        if line.get("units"):
+            # Convert the line as a whole, so phrases pick the right character, then hand each unit its own part.
+            texts = [u[0] for u in line["units"]]
+            joined = chinese_script("".join(texts), mode)
+            if len(joined) == sum(map(len, texts)):
+                parts, at = [], 0
+                for t in texts:
+                    parts.append(joined[at:at + len(t)])
+                    at += len(t)
+            else:
+                parts = [chinese_script(t, mode) for t in texts]
+            copy["units"] = [[part, *u[1:]] for part, u in zip(parts, line["units"])]
+        out.append(copy)
+    return out
 
 HANGUL = re.compile(r"[\uac00-\ud7a3]")
 # Revised Romanization of Korean, per jamo.
