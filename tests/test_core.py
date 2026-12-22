@@ -540,6 +540,31 @@ class WorkerTests(unittest.TestCase):
                     worker.timed_lyrics(folder, '[00:00.10]again', folder / 'vocals.wav', parse_lrc('[00:00.10]again'))
                 self.assertEqual(align.call_count, 2)
 
+    def test_misplaced_lines_keep_to_their_stamps(self):
+        from ktvibes.align import drop_misplaced, follow_words
+        def song(*found):
+            lines = [{'t': 10.0 + 6 * i, 'text': 'x', 'units': [['x', t, t + length]]} for i, (t, length) in enumerate(found)]
+            aligned = set(range(len(lines)))
+            return lines, aligned
+        letters = {i: ['abcdefghijkl'] for i in range(5)}
+        lines, aligned = song((10, 4), (21, 1), (22, 4), (28, 4), (34, .2))  # one 5 s late, one squeezed
+        drop_misplaced(lines, aligned, {i: .8 for i in range(5)}, letters)
+        self.assertEqual(aligned, {0, 2, 3})
+        self.assertNotIn('units', lines[1])
+        lines, aligned = song((10, 4), (18.5, 1), (20, 4))  # 1.5 s apart, stamped 6 s apart: the surer one stays
+        drop_misplaced(lines, aligned, {0: .8, 1: .3, 2: .8}, letters)
+        self.assertEqual(aligned, {0, 2})
+        lines, aligned = song((13, 4), (19.1, 4), (25, 4), (22, 1))  # nearly all 3 s late: the stamps follow
+        self.assertTrue(follow_words(lines, aligned))
+        self.assertEqual([line['t'] for line in lines], [13, 19, 25, 31])
+
+    def test_a_late_line_leaves_the_next_one_time_to_be_read(self):
+        import numpy as np
+        from ktvibes.lyrics import line_starts, time_units
+        lines = [{'t': 0.0, 'text': 'one', 'units': [['one', 0.1, 11.5]]}, {'t': 6.0, 'text': 'two'}, {'t': 12.0, 'text': 'three'}]
+        line_starts(time_units(lines, np.ones(400)))
+        self.assertGreaterEqual(lines[2]['start'] - lines[1]['start'], 3.5)
+
     def test_a_section_moves_only_if_its_words_are_sung_there(self):
         from unittest.mock import patch
         import numpy as np

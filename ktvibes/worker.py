@@ -9,7 +9,7 @@ import soundfile as sf
 from . import align, guides, names, songbook, stems, youtube, lyrics
 
 log = logging.getLogger(__name__)
-TIMING_VERSION = 11  # bump when alignment changes, so cached timing is rebuilt
+TIMING_VERSION = 12  # bump when alignment changes, so cached timing is rebuilt
 GUIDES_VERSION = 2  # bump when guide output changes: cached timing keeps, and only the guides are redone
 # (Korean romanization keeps a reading it already has, so changing it needs a TIMING_VERSION bump.)
 LYRICS_RECHECK = 7 * 86400  # a song LRCLIB had no lyrics for is looked up again after this long
@@ -113,6 +113,8 @@ def timed_lyrics(folder: Path, raw: str, samples_path: Path, lines: list[dict], 
     except Exception:
         log.exception("Forced alignment unavailable for %s", folder.name)
         aligned = False
+    sung = [line for line in lines if line["text"]]
+    log.info("Lyrics for %s: %d of %d lines timed by their words", folder.name, sum(bool(line.get("units")) for line in sung), len(sung))
     lyrics.time_units(lines, energy)
     lines = add_guides(lines)
     save_timed(folder, key, aligned, lines)

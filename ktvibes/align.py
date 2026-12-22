@@ -13,7 +13,8 @@ _bundle = _model = None
 _lock = threading.Lock()
 HAN = re.compile(r"[㐀-鿿豈-﫿]")
 MIN_SCORE = 0.2  # Mean token probability below this means the aligner is guessing.
-EARLY = 2.5  # A line found this long before its stamp is a mistake: stamps run late by less, once shifted.
+EARLY, LATE = 2.5, 3.0  # A line found this far from its stamp is a mistake: once shifted, stamps are nearer.
+FASTEST = 30  # Letters a second; words found faster than this are squeezed into a gap, not sung.
 LEAD = 0.1  # The aligner marks words ~0.1s after they begin; karaoke should never lag.
 
 def spoken_letters(units: list[str]) -> list[str]:
@@ -70,6 +71,49 @@ def runs(lines: list[dict], words: dict[int, list[str]], longest: float = 30) ->
         current.append(index)
     return groups + ([current] if current else [])
 
+def follow_words(lines: list[dict], aligned: set[int]) -> bool:
+    """Move the stamps of each section (lines between instrumental gaps) whose words, where heard, are mostly
+    found the same distance from them. True if any moved."""
+    moved, section = False, []
+    for index in range(len(lines) + 1):
+        if index < len(lines) and lines[index]["text"]:
+            section.append(index)
+            continue
+        found = sorted(lines[i]["units"][0][1] - lines[i]["t"] for i in section if i in aligned)
+        off = found[len(found) // 2] if found else 0.0
+        agree = sum(abs(f - off) < 1 for f in found)
+        before = next((lines[i]["t"] for i in range(section[0] - 1, -1, -1) if lines[i]["text"]), -1.0) if section else 0.0
+        if abs(off) >= 1 and agree >= 3 and agree >= 0.6 * len(found) and agree >= 0.3 * len(section) and lines[section[0]]["t"] + off > before + 1:
+            for i in [*section, *([index] if index < len(lines) else [])]:
+                lines[i]["t"] = round(max(0.0, lines[i]["t"] + off), 2)
+            moved = True
+        section = []
+    return moved
+
+def drop_misplaced(lines: list[dict], aligned: set[int], scores: dict, letters: dict):
+    """Forget timings that can't be right, which would rush the TV past a line; those lines keep to their stamps."""
+    def drop(index):
+        lines[index].pop("units", None)
+        aligned.discard(index)
+        scores.pop(index, None)
+    for index in sorted(aligned):
+        units = lines[index]["units"]
+        first, length, count = units[0][1], units[-1][2] - units[0][1], sum(map(len, letters[index]))
+        if not -EARLY <= first - lines[index]["t"] <= LATE or (count >= 8 and count > FASTEST * length):
+            drop(index)
+    # Two lines found much closer together than their stamps: the less certain one is wrong.
+    lead = [i for i in sorted(aligned) if not echo(lines[i])]
+    at = 1
+    while at < len(lead):
+        a, b = lead[at - 1], lead[at]
+        if lines[b]["units"][0][1] - lines[a]["units"][0][1] < 0.35 * (lines[b]["t"] - lines[a]["t"]):
+            worse = a if scores.get(a, 0) < scores.get(b, 0) else b
+            drop(worse)
+            lead.remove(worse)
+            at = max(1, at - 1)
+        else:
+            at += 1
+
 def align(lines: list[dict], samples, rate: int, pad: float = 0.4, progress=None, scores: dict | None = None) -> set[int]:
     """Time units for every line the aligner is confident about. Returns aligned line indexes.
     progress(fraction) is called after each run of lines. `scores` is filled with how surely each aligned
@@ -93,6 +137,7 @@ def align(lines: list[dict], samples, rate: int, pad: float = 0.4, progress=None
             letters[index] = [re.sub(r"[^a-z']", "", r.lower()) for r in romaji(units[index])] if is_japanese else spoken_letters(units[index])
         words = {index: [w for w in found if w] for index, found in letters.items() if any(found)}
         aligned = set()
+        scores = {} if scores is None else scores
 
         def place(group: list[int], start: float, end: float, context: tuple[int, ...] = ()):
             """Align `group`'s lines together in [start, end]; lines in `context` only steer the others."""
@@ -114,8 +159,6 @@ def align(lines: list[dict], samples, rate: int, pad: float = 0.4, progress=None
                 score = float(sum(s.score for word in mine for s in word) / sum(len(word) for word in mine))
                 if index in context or score < MIN_SCORE:
                     continue
-                if start + mine[0][0].start * seconds - LEAD < lines[index]["t"] - EARLY:
-                    continue  # Squeezed in ahead of its turn, which would skip the lines before it.
                 timed = iter(mine)
                 result, last = [], start
                 for unit, letter in zip(units[index], letters[index]):
@@ -128,18 +171,27 @@ def align(lines: list[dict], samples, rate: int, pad: float = 0.4, progress=None
                         result.append([unit, round(last, 2), round(last, 2)])  # punctuation/space
                 lines[index]["units"] = result
                 aligned.add(index)
-                if scores is not None:
-                    scores[index] = score
+                scores[index] = score
 
-        previous, groups = [], runs(lines, words)
-        for done, group in enumerate(groups):
-            if progress:
-                progress(done / len(groups))
-            # A run split only for length re-aligns the line before it as context (its timing is kept from
-            # the earlier run), so the first line of this run can't be pulled back over the end of that one.
-            context = previous[-1:] if previous and previous[-1] + 1 == group[0] and not echo(lines[group[0]]) else []
-            previous = group
-            place(context + group, max(0.0, lines[(context or group)[0]]["t"] - pad), line_end(lines, group[-1]) + pad, tuple(context))
+        def place_all():
+            groups = runs(lines, words)
+            for done, group in enumerate(groups):
+                if progress:
+                    progress(done / len(groups))
+                # A run split only for length re-aligns the line before it as context (its timing is kept from
+                # the earlier run), so the first line of this run can't be pulled back over the end of that one.
+                context = groups[done - 1][-1:] if done and groups[done - 1][-1] + 1 == group[0] and not echo(lines[group[0]]) else []
+                place(context + group, max(0.0, lines[(context or group)[0]]["t"] - pad), line_end(lines, group[-1]) + pad, tuple(context))
+
+        place_all()
+        if follow_words(lines, aligned):
+            # The stamps moved to where the words are, so lines near the ends of a run now have room to be found.
+            for index in aligned:
+                lines[index].pop("units", None)
+            aligned.clear()
+            scores.clear()
+            place_all()
+        drop_misplaced(lines, aligned, scores, letters)
         # A line the run couldn't place (a misheard or unsung line drags its score down) gets one more try
         # on its own, inside the gap its aligned neighbours leave, so it can't overlap them.
         for index in sorted(set(words) - aligned):
@@ -148,4 +200,5 @@ def align(lines: list[dict], samples, rate: int, pad: float = 0.4, progress=None
             start = max(lines[index]["t"] - pad, before[-1][2] + LEAD if before else 0.0)
             end = min(line_end(lines, index) + pad, after[0][1] + LEAD if after else float("inf"))
             place([index], start, end)
+        drop_misplaced(lines, aligned, scores, letters)
         return aligned

@@ -512,7 +512,8 @@ def time_units(lines: list[dict], energy, hop: float = 0.05) -> list[dict]:
         end = min(lines[index + 1]["t"] if index + 1 < len(lines) else line["t"] + 8, line["t"] + 15)
         # LRC stamps often come before the previous line is finished: start after its last aligned word.
         previous = lines[index - 1].get("units") if index and not echo(line) else None
-        start = min(max(line["t"], previous[-1][2] if previous else 0), end - 0.5) if end - line["t"] > 0.5 else line["t"]
+        # At most a third of the line is given up to it, so the line can still be read.
+        start = min(max(line["t"], previous[-1][2] if previous else 0), line["t"] + max(0.0, end - line["t"]) / 3)
         window = energy[int(start / hop): max(int(start / hop) + 1, int(end / hop))]
         active = window > max(floor, float(np.percentile(window, 90)) * 0.25) if len(window) else window
         if active.sum() < 4:
