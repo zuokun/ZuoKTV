@@ -73,6 +73,55 @@ class NetEaseTests(unittest.TestCase):
         with patch('ktvibes.lyrics.lrclib', Lrclib), patch('ktvibes.netease.find', never):
             self.assertEqual(asyncio.run(lyrics.fetch('周杰倫', '晴天', 269))['raw'], hit['syncedLyrics'])
 
+    def test_lyrics_are_searched_by_singer_song_and_event_only(self):
+        from ktvibes import lyrics
+        sent, asked = [], []
+        class Lrclib:
+            def __init__(self, *a, **k): pass
+            async def __aenter__(self): return self
+            async def __aexit__(self, *a): pass
+            async def get(self, path, params=None):
+                sent.append(params)
+                return httpx.Response(404 if path == '/api/get' else 200, json=[], request=httpx.Request('GET', 'https://lrclib.net' + path))
+        async def find(queries, duration=None):
+            asked.extend(queries)
+            return []
+        with patch('ktvibes.lyrics.lrclib', Lrclib), patch('ktvibes.netease.find', find):
+            asyncio.run(lyrics.fetch('告五人', '唯一', 262, ('【告五人】《唯一》温暖治愈感动全场｜永远22!',), '2023 bilibili毕业歌会'))
+        self.assertEqual(sent[1], {'q': '告五人 唯一 2023 bilibili毕业歌会'})
+        self.assertIn({'q': '告五人 唯一'}, sent)  # then without the event
+        self.assertEqual(asked, ['告五人 唯一 2023 bilibili毕业歌会', '告五人 唯一', '唯一'])
+        self.assertNotIn('温暖', str(sent) + str(asked))
+
+    def test_both_chinese_scripts_and_mixed_names_reach_lrclib(self):
+        from ktvibes import lyrics
+        asked = []
+        class Lrclib:
+            def __init__(self, *a, **k): pass
+            async def __aenter__(self): return self
+            async def __aexit__(self, *a): pass
+            async def get(self, path, params=None):
+                asked.append(params['q'])
+                hit = {'id': 1, 'trackName': '踮起腳尖愛', 'duration': 285, 'syncedLyrics': '[00:10.00]舞鞋穿了洞'}
+                return httpx.Response(200, json=[hit] if params['q'] == '洪佩瑜 踮起腳尖愛' else [], request=httpx.Request('GET', 'https://lrclib.net'))
+        async def never(*a, **k): raise AssertionError('LRCLIB has the song')
+        with patch('ktvibes.lyrics.lrclib', Lrclib), patch('ktvibes.netease.find', never):
+            self.assertEqual(len(asyncio.run(lyrics.search('洪佩瑜 踮起脚尖爱', 285))), 1)
+            self.assertEqual(len(asyncio.run(lyrics.search('洪佩瑜 踮起脚尖爱 Tiptoe', 285))), 1)  # then without the English
+
+    def test_netease_answer_with_another_song_is_refused(self):
+        from ktvibes import lyrics
+        class Lrclib:
+            def __init__(self, *a, **k): pass
+            async def __aenter__(self): return self
+            async def __aexit__(self, *a): pass
+            async def get(self, path, params=None):
+                return httpx.Response(404 if path == '/api/get' else 200, json=[], request=httpx.Request('GET', 'https://lrclib.net'))
+        song = lambda n, name: {'id': f'ne:{n}', 'trackName': name, 'duration': 270, 'syncedLyrics': '[00:10.00]歌', 'source': 'NetEase'}
+        async def find(queries, duration=None): return [song(1, '故乡'), song(2, '爱拼才会赢 (Live)')]
+        with patch('ktvibes.lyrics.lrclib', Lrclib), patch('ktvibes.netease.find', find):
+            self.assertEqual([c['id'] for c in asyncio.run(lyrics.candidates('葉啟田', '愛拚才會贏', 270))], ['ne:2'])
+
     def test_picker_and_search_ask_netease_only_when_lrclib_has_nothing(self):
         from ktvibes import lyrics
         hit = {'id': 1, 'trackName': '晴天', 'duration': 269, 'syncedLyrics': '[00:10.00]故事的小黃花'}

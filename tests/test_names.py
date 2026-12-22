@@ -1,6 +1,7 @@
 import unittest
 
 from ktvibes.names import event, tidy_song
+from ktvibes.youtube import parse_title
 
 
 class TidyNamesTests(unittest.TestCase):
@@ -25,6 +26,30 @@ class TidyNamesTests(unittest.TestCase):
                      ("卓文萱 Genie Chuo&曹格 Gary Chaw", "梁山伯與茱麗葉"), ("Queen", "Bohemian Rhapsody")]:
             with self.subTest(pair=pair):
                 self.assertEqual(tidy_song(*pair), pair)
+
+
+class ParseTitleTests(unittest.TestCase):
+    def test_singer_and_song_come_out_of_the_whole_title(self):
+        cases = {
+            ("任贤齐-心太软 【歌词MV】1996年经典老歌", "老歌"): ("任贤齐", "心太软"),
+            ("鄧麗君-月亮代表我的心(無損音質)", "x"): ("鄧麗君", "月亮代表我的心"),
+            ("葉啟田 - 愛拚才會贏【KTV導唱字幕】1080p HD", "豪記"): ("葉啟田", "愛拚才會贏"),
+            ("KOTOKO - unsymmetry [Full] 歌詞付き", "x"): ("KOTOKO", "unsymmetry"),
+            ("unsymmetry / KOTOKO", "x"): ("KOTOKO", "unsymmetry"),
+            ("KOTOKO unsymmetry", "KOTOKO - Topic"): ("KOTOKO", "unsymmetry"),
+            ("[MV] IU(아이유) _ Palette(팔레트)", "1theK"): ("IU(아이유)", "Palette(팔레트)"),
+            ("薛之谦 - 演员「簡單點說話的方式簡單點」【動態歌詞 Lyrics】", "x"): ("薛之谦", "演员"),
+            ("【告五人】《唯一》温暖治愈感动全场｜永远22! 2023 bilibili毕业歌会", "Bret Silver CCY"): ("告五人", "唯一"),
+            ("告五人《唯一》 | 2023 跨年演唱會", "x"): ("告五人", "唯一"),
+            ("張惠妹 A-Mei -《聽海》Live", "Warner"): ("張惠妹 A-Mei", "聽海"),
+            ("Numb [4K Upgrade] - Linkin Park", "Linkin Park"): ("Linkin Park", "Numb"),
+            ("a-ha - Take On Me (Official Video)", "a-ha"): ("a-ha", "Take On Me"),
+            ("Taylor Swift - Anti-Hero (Official Music Video)", "TaylorSwiftVEVO"): ("Taylor Swift", "Anti-Hero"),
+        }
+        for (title, channel), expected in cases.items():
+            with self.subTest(title=title):
+                parsed = parse_title(title, channel)
+                self.assertEqual((parsed["artist"], parsed["title"]), expected)
 
 
 class EventTests(unittest.TestCase):

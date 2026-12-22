@@ -179,7 +179,8 @@ async def lyric_options(video_id: str, q: str = Query("", max_length=200), netea
     try:
         found = await (lyrics.search_netease(q.strip(), meta["duration"]) if netease and q.strip() else
                        lyrics.search(q.strip(), meta["duration"]) if q.strip() else
-                       lyrics.candidates(meta["artist"], meta["title"], meta["duration"], (meta.get("source_title") or "",), exhaustive=True))
+                       lyrics.candidates(meta["artist"], meta["title"], meta["duration"], (meta.get("source_title") or "",), exhaustive=True,
+                                         event=names.event(meta.get("source_title") or "", meta["artist"], meta["title"]) or ""))
     except Exception as exc:
         raise lrclib_failed(exc) from exc
     options = []
@@ -235,6 +236,10 @@ async def tidy_names():
         if not artist or not title:
             continue
         new = list(names.tidy_song(artist, title))
+        if meta.get("source_title") and (youtube.SEPARATOR.search(title) or youtube.TIGHT_DASH.search(title)):
+            # "任贤齐-心太软" saved whole as the song: split the YouTube title again.
+            parsed = youtube.parse_title(meta["source_title"], artist)
+            new = [parsed["artist"], parsed["title"]]
         if new == [artist, title]:
             continue
         meta.setdefault("original_names", [artist, title])

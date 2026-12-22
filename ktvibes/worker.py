@@ -189,7 +189,7 @@ async def run(state, cache: Path):
                 pass  # LRCLIB had none recently; "Lyrics language…" on the remote still searches
             else:
                 try:
-                    result = await lyrics.fetch(*identity, item["duration"], (meta.get("source_title") or "",))
+                    result = await lyrics.fetch(*identity, item["duration"], (meta.get("source_title") or "",), item["event"] or "")
                     raw, item["lyrics"] = result["raw"], result["lines"]
                     if result.get("partial"):
                         pass  # LRCLIB cut the search short: sing what it found, but don't keep it as the answer

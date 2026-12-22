@@ -9,13 +9,17 @@ import re
 import sys
 
 # Words that mark a bracket or a phrase as upload extras rather than part of the name.
-NOISE_WORDS = (r"official|music\s*video|lyric\s*video|lyrics?|pinyin|karaoke|ktv|m/?v|audio|video|visualizer|4k|hd|hq|"
+NOISE_WORDS = (r"official|music\s*video|music\s*clip|\d{3,4}p|lyric\s*video|lyrics?|pinyin|karaoke|ktv|m/?v|audio|video|visualizer|4k|hd|hq|"
                r"hi-?res|eng(?:lish)?\s*sub|subs?|vietsub|ost|live\s*version|full\s*version")
-NOISE_CJK = ("拼音|動態歌詞|动态歌词|歌詞版|歌词版|歌詞|歌词|字幕|中字|中英|伴奏|純音樂|纯音乐|高音質|高音质|無損|无损|完整版|"
+NOISE_CJK = (r"(?:\d{4}年)?(?:经典老歌|經典老歌)|歌詞付き|導唱|导唱|拼音|動態歌詞|动态歌词|歌詞版|歌词版|歌詞|歌词|字幕|中字|中英|伴奏|純音樂|纯音乐|高音質|高音质|無損|无损|完整版|"
              "抖音|熱門|热门|官方|首播|原唱|纯享版|純享版|纯享|純享|原聲帶|原声带|主題曲|主题曲|片尾曲|片头曲|片頭曲|插曲|"
              "欢迎订阅|歡迎訂閱|订阅|訂閱|뮤직비디오|가사")
-NOISY = re.compile(rf"(?i)(?:\b(?:{NOISE_WORDS})\b|{NOISE_CJK})")
-STANDALONE = re.compile(rf"(?i)(?:\b(?:official\s+)?(?:{NOISE_WORDS})\b|{NOISE_CJK})")
+# Not \b, which sees no word edge between Latin and Chinese letters: "KTV導唱", "官方MV".
+NOISY = re.compile(rf"(?i)(?:(?<![a-z0-9])(?:{NOISE_WORDS})(?![a-z0-9])|{NOISE_CJK})")
+STANDALONE = re.compile(rf"(?i)(?:(?<![a-z0-9])(?:official\s+)?(?:{NOISE_WORDS})(?![a-z0-9])|{NOISE_CJK})")
+# A film or series the song is from, which is not the song: "電視劇《遺憾拼圖》片尾曲".
+SHOW = re.compile(r"[(（]?(?:電影|电影|電視劇|电视剧|動畫|动画|影集|韓劇|韩剧|網劇|网剧|偶像劇|偶像剧|遊戲|游戏)\s*[《「『][^》」』]*[》」』]"
+                  r"\s*(?:中文|國語|国语)?(?:主題曲|主题曲|片尾曲|片頭曲|片头曲|插曲|推廣曲|推广曲|宣傳曲|宣传曲|印象曲)?[)）]?")
 ANY_BRACKET = re.compile(r"[\[(（【「『《〈<{]([^\])）】」』》〉>}]*)[\])）】」』》〉>}]")
 # Brackets that usually hold the song's own name.
 SONG_BRACKET = re.compile(r"《([^》]+)》|〈([^〉]+)〉|「([^」]+)」|『([^』]+)』|\[([^\]]+)\]")
@@ -27,6 +31,11 @@ EVENT = re.compile(r"(?i)\b(?:live|concert|tour|festival|unplugged|showcase|awar
                    r"演唱會|演唱会|現場|现场|巡演|巡迴|巡回|歌会|歌會|晚会|晚會|音乐节|音樂節|跨年|春晚|颁奖|頒獎|典禮|典礼|"
                    r"毕业|畢業|音乐会|音樂會|公演|콘서트|라이브|ライブ|コンサート")
 CJK_RUN = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+")
+
+
+def without_extras(text: str) -> str:
+    """The title without noise brackets and without the film or series the song is from."""
+    return re.sub(r"\s+", " ", _drop_noise_brackets(SHOW.sub(" ", text))).strip() or text
 
 
 def _drop_noise_brackets(text: str) -> str:
@@ -99,6 +108,10 @@ def event(source_title: str, artist: str = "", title: str = "") -> str | None:
         first = next((n for n, word in enumerate(words) if EVENT.search(word)), 0)
         while first > 0 and re.search(r"\d", words[first - 1]):
             first -= 1
+        # Chinese words after the last event word are chatter: "现场版 太好听了".
+        last = max((n for n, word in enumerate(words) if EVENT.search(word)), default=len(words) - 1)
+        while len(words) - 1 > last and CJK_RUN.fullmatch(words[-1]):
+            words.pop()
         text = " ".join(words[first:])
         for name in own:  # "告五人 2023 跨年演唱會" says the singer again
             if name and text.casefold().startswith(name) and len(text) > len(name):

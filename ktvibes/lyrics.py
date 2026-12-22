@@ -559,10 +559,19 @@ def native(candidate: dict, want: str | None = None) -> bool:
     found = script(candidate.get("syncedLyrics") or "")
     return found == want if want else found != "latin"
 
+# Characters the same title is written with either way: 愛拚才會贏 and 爱拼才会赢.
+SPELLINGS = str.maketrans("拚妳", "拼你")
+
+def titled(candidate: dict, titles: list[str]) -> bool:
+    """Whether the record is named like the song, in simplified or traditional characters alike."""
+    fold = lambda text: chinese_script(text, "simplified").translate(SPELLINGS).casefold()
+    track = fold(candidate.get("trackName") or "")
+    return any(fold(t) in track for t in titles)
+
 def rank(candidate: dict, titles: list[str], duration: float, want: str | None = None) -> tuple:
     track = candidate.get("trackName", "").casefold()
-    return (not any(t.casefold() in track for t in titles), "instrumental" in track, want is not None and not native(candidate, want),
-            candidate.get("source") == "NetEase", abs(float(candidate["duration"]) - duration))  # LRCLIB first, NetEase the backup
+    return (not titled(candidate, titles), "instrumental" in track, want is not None and not native(candidate, want),
+            candidate.get("source") == "NetEase", abs(float(candidate.get("duration") or 0) - duration))  # LRCLIB first, NetEase the backup
 
 def fits(candidate: dict, duration: float) -> bool:
     # Some LRCLIB records put untimed text in syncedLyrics; require real timestamps.
@@ -573,22 +582,44 @@ def lrclib():
     import httpx
     return httpx.AsyncClient(base_url="https://lrclib.net", timeout=20, headers={"User-Agent": "ZuoKTV/0.2 (home karaoke)"})
 
+def scripts(text: str) -> list[str]:
+    """text as written, then in simplified and traditional: LRCLIB files 踮起脚尖爱 and 踮起腳尖愛 as unrelated songs."""
+    forms = [text, chinese_script(text, "simplified"), chinese_script(text, "traditional")]
+    return list(dict.fromkeys(forms + [form.translate(SPELLINGS) for form in forms]))
+
+def wordings(query: str) -> list[list[str]]:
+    """What to search for, group by group until one finds something: the query, then only its Chinese, Japanese or Korean
+    part, then only its Latin part. LRCLIB needs every word to match, and "Ann白安 …这样的你What brings me to you" never does."""
+    native = " ".join(re.findall(rf"[{CJK}]+", query))
+    latin = " ".join(re.sub(rf"[{CJK}]+", " ", query).split())
+    groups = [scripts(query)]
+    if native and latin:
+        groups += [scripts(native)] + ([[latin]] if len(latin) > 3 else [])
+    return groups
+
 async def search(query: str, duration: float) -> list[dict]:
     """Free-text LRCLIB search for the remote, when the automatic lookup found nothing or the wrong song.
     Any synced record qualifies; the closest in length to the song comes first. NetEase is asked only if LRCLIB has none."""
-    found, failure = [], None
-    try:
-        async with lrclib() as client:
-            response = await client.get("/api/search", params={"q": query})
+    found, failure = {}, None
+    async with lrclib() as client:
+        async def ask(text):
+            response = await client.get("/api/search", params={"q": text})
             response.raise_for_status()
-        found = [c for c in response.json() if STAMP.search(c.get("syncedLyrics") or "")]
-    except Exception as error:
-        failure = error
-    if not found:
-        found = await search_netease(query, duration)
-        if failure and not found:
+            return response.json()
+        for group in wordings(query):
+            for answer in await asyncio.gather(*map(ask, group), return_exceptions=True):
+                if isinstance(answer, Exception):
+                    failure = answer
+                else:
+                    found.update({c.get("id") or id(c): c for c in answer if STAMP.search(c.get("syncedLyrics") or "")})
+            if found or failure:
+                break
+    records = list(found.values())
+    if not records:
+        records = await search_netease(query, duration)
+        if failure and not records:
             raise failure
-    return sorted(found, key=lambda c: abs(float(c.get("duration") or 0) - duration))[:20]
+    return sorted(records, key=lambda c: abs(float(c.get("duration") or 0) - duration))[:20]
 
 async def search_netease(query: str, duration: float) -> list[dict]:
     """The same search on NetEase alone, for the remote's "Search NetEase" button."""
@@ -606,12 +637,15 @@ async def record(record_id: int | str) -> dict | None:
         response.raise_for_status()
     return response.json() if response.status_code == 200 else None
 
-async def candidates(artist: str, title: str, duration: float, hints: tuple[str, ...] = (), exhaustive: bool = False) -> list[dict]:
+async def candidates(artist: str, title: str, duration: float, hints: tuple[str, ...] = (), exhaustive: bool = False, event: str = "") -> list[dict]:
     """LRCLIB records that fit the song. Stops at the first good one unless exhaustive (for the remote's picker)."""
-    return (await lookup(artist, title, duration, hints, exhaustive))[0]
+    return (await lookup(artist, title, duration, hints, exhaustive, event))[0]
 
-async def lookup(artist: str, title: str, duration: float, hints: tuple[str, ...] = (), exhaustive: bool = False) -> tuple[list[dict], bool]:
-    """candidates(), and whether LRCLIB cut the search short (its 429), so what was found may lack the song's own version."""
+async def lookup(artist: str, title: str, duration: float, hints: tuple[str, ...] = (), exhaustive: bool = False, event: str = "") -> tuple[list[dict], bool]:
+    """candidates(), and whether LRCLIB cut the search short (its 429), so what was found may lack the song's own version.
+
+    Searches use the singer, the song and the event (tried first, then left out, as few records name one). `hints`, the
+    YouTube title, only tells the language and is never searched for."""
     import httpx
     artists, titles = variants(artist), variants(title)
     want = wanted_script(artist, title, *hints)
@@ -625,7 +659,16 @@ async def lookup(artist: str, title: str, duration: float, hints: tuple[str, ...
             if response.status_code == 200:
                 found.append(response.json())
             searches = [{"artist_name": a, "track_name": t} for a in artists for t in titles] + [{"q": f"{a} {t}"} for a in artists for t in titles] + [{"track_name": t} for t in titles]
-            for params in searches:
+            # The same names in the other Chinese script; a singer and song are written in one script or the other.
+            other = [{"artist_name": chinese_script(a, mode), "track_name": chinese_script(t, mode)} for mode in ("simplified", "traditional") for a in artists for t in titles]
+            searches = searches[:len(artists) * len(titles)] + other + searches[len(artists) * len(titles):]
+            searches += [{"track_name": s} for t in titles for s in scripts(t)[1:]]
+            if exhaustive:  # it runs every search, so leave out the free-text ones the named fields already cover
+                searches = [p for p in searches if "q" not in p or p["q"] == f"{artist} {title}"]
+            searches = ([{"q": f"{artist} {title} {event}"}] if event else []) + searches
+            if " " in title:
+                searches.append({"q": title})  # "KOTOKO unsymmetry" on a fan's channel: the singer is still in the title
+            for params in {tuple(p.items()): p for p in searches}.values():
                 # A song can have several LRCLIB records: romanized, or another language's version.
                 # Keep looking until one in the song's own script turns up, or LRCLIB asks us to slow down.
                 if limited or not exhaustive and any(map(good, found)):
@@ -647,11 +690,16 @@ async def lookup(artist: str, title: str, duration: float, hints: tuple[str, ...
     except httpx.TransportError as error:  # LRCLIB unreachable: NetEase may still have the song
         failure = error
     # NetEase is the backup: asked only when LRCLIB has nothing good.
-    if not any(map(good, found)):
+    # The picker is satisfied with any version that fits, even one in another language.
+    if not any(fits(c, duration) and titled(c, titles) if exhaustive else good(c) for c in found):
         if failure:
             log.warning("LRCLIB lookup failed, trying NetEase: %r", failure)
         from . import netease
-        backup = await netease.find(list(dict.fromkeys([f"{a} {t}" for a in artists[:2] for t in titles[:2]] + titles[:1])), duration)
+        backup = await netease.find(list(dict.fromkeys(([f"{artist} {title} {event}"] if event else []) + [f"{a} {t}" for a in artists[:2] for t in titles[:2]] + titles[:1] + scripts(title)[1:])), duration)
+        # NetEase answers a song it lacks with the singer's other songs, so the names must agree. A singer still in
+        # the title ("KOTOKO unsymmetry") may be the reason that the record's name is the shorter one.
+        base = lambda c: re.split(r"\s*[(（\[]", c.get("trackName") or "")[0].strip()
+        backup = [c for c in backup if titled(c, titles) or len(base(c)) > 1 and titled({"trackName": title}, [base(c)])]
         found += backup
         if any(fits(c, duration) for c in backup):
             failure = None  # NetEase answered, so LRCLIB's trouble need not stop the song
@@ -659,6 +707,9 @@ async def lookup(artist: str, title: str, duration: float, hints: tuple[str, ...
     if failure and (not found or limited and exhaustive):
         raise failure
     unique = {c.get("id") or id(c): c for c in found if fits(c, duration)}
+    if exhaustive and not unique:
+        # Nothing is the right length: the picker still offers the song's other versions, saying how far off each is.
+        unique = {c.get("id") or id(c): c for c in found if STAMP.search(c.get("syncedLyrics") or "") and titled(c, titles)}
     if not want:
         # Latin-only names (say "NewJeans - Super Shy"): the original language usually has the most records;
         # translations and other-language releases fewer. Ties favour Korean, then Chinese.
@@ -667,9 +718,9 @@ async def lookup(artist: str, title: str, duration: float, hints: tuple[str, ...
         want = max(("ko", "zh", "ja"), key=votes.count) if votes else None
     return sorted(unique.values(), key=lambda c: rank(c, titles, duration, want)), limited
 
-async def fetch(artist: str, title: str, duration: float, hints: tuple[str, ...] = ()) -> dict:
+async def fetch(artist: str, title: str, duration: float, hints: tuple[str, ...] = (), event: str = "") -> dict:
     """The best record's lyrics. `partial`: LRCLIB cut the search short, so look again next time."""
-    matches, partial = await lookup(artist, title, duration, hints)
+    matches, partial = await lookup(artist, title, duration, hints, event=event)
     raw = matches[0].get("syncedLyrics", "") if matches else ""
     return {"raw": raw, "lines": parse_lrc(raw), "partial": partial}
 

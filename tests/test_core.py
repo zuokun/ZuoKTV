@@ -454,7 +454,7 @@ class WorkerRunTests(unittest.IsolatedAsyncioTestCase):
         def windows(self, encoding=None, errors=None):
             return read_text(self, encoding=encoding or 'cp1252', errors=errors)  # Windows reads text as its ANSI code page by default
         hints = []
-        async def fetch(artist, title, duration, extra):
+        async def fetch(artist, title, duration, extra, event):
             hints.extend(extra)
             return {'raw': '', 'lines': []}
         state = State()
