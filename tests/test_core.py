@@ -540,6 +540,30 @@ class WorkerTests(unittest.TestCase):
                     worker.timed_lyrics(folder, '[00:00.10]again', folder / 'vocals.wav', parse_lrc('[00:00.10]again'))
                 self.assertEqual(align.call_count, 2)
 
+    def test_a_section_moves_only_if_its_words_are_sung_there(self):
+        from unittest.mock import patch
+        import numpy as np
+        import soundfile as sf
+        from ktvibes import worker
+        from ktvibes.lyrics import parse_lrc, shift_lines
+        # 與海無關: the singing fits a whole line (~6 s) early, but the words don't. A cut video is the other way round.
+        raw = '[00:10.00]一\n[00:16.00]二\n[00:22.00]\n[02:21.47]承諾\n[02:27.67]顧著\n[02:34.05]如果'
+        def move(lines, energy):
+            shift_lines(lines[3:], -6.0)
+            return [0, -6.0]
+        for sung_at, expected in ((141.47, 141.47), (135.47, 135.47)):
+            def align(lines, samples, rate, progress=None, scores=None):
+                off = abs(lines[3]['t'] - sung_at)
+                scores.update({0: .8, 1: .8, **({3: .8, 4: .8, 5: .7} if off < 1 else {3: .8, 5: .25})})
+            with self.subTest(sung_at=sung_at), tempfile.TemporaryDirectory() as folder, \
+                 patch.object(worker.lyrics, 'shift_sections', move), patch.object(worker.lyrics, 'find_shift', lambda *a: 0), \
+                 patch.object(worker.align, 'align', align), patch.object(worker, 'add_guides', lambda lines: lines):
+                folder = Path(folder)
+                sf.write(folder / 'vocals.wav', np.zeros((8000, 2), dtype='float32'), 8000)
+                lines = worker.timed_lyrics(folder, raw, folder / 'vocals.wav', parse_lrc(raw))
+                self.assertEqual(lines[3]['t'], expected)
+                self.assertEqual(lines[0]['t'], 10)
+
     def test_a_cache_that_cannot_be_saved_still_keeps_its_timing(self):
         import json
         import tempfile

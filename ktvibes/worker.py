@@ -1,4 +1,5 @@
 import asyncio
+import copy
 import hashlib
 import json
 import logging
@@ -8,7 +9,7 @@ import soundfile as sf
 from . import align, guides, names, songbook, stems, youtube, lyrics
 
 log = logging.getLogger(__name__)
-TIMING_VERSION = 10  # bump when alignment changes, so cached timing is rebuilt
+TIMING_VERSION = 11  # bump when alignment changes, so cached timing is rebuilt
 GUIDES_VERSION = 2  # bump when guide output changes: cached timing keeps, and only the guides are redone
 # (Korean romanization keeps a reading it already has, so changing it needs a TIMING_VERSION bump.)
 LYRICS_RECHECK = 7 * 86400  # a song LRCLIB had no lyrics for is looked up again after this long
@@ -61,6 +62,19 @@ def save_timed(folder: Path, key: str, aligned: bool, lines: list[dict]):
     temporary.write_text(json.dumps({"key": key, "aligned": aligned, "guides": GUIDES_VERSION, "lines": lines}, ensure_ascii=False), encoding="utf-8")
     temporary.replace(folder / "timed.json")
 
+def better_heard(stamped: list[dict], moved: list[dict], samples, rate: int, progress=None) -> list[dict]:
+    """Whichever placement of the lyrics has its words really sung there, aligned.
+
+    shift_sections() goes by when there is singing, not by what is sung, so with lines at a steady pace it can move
+    the rest of a song a whole line early (與海無關, lines ~6 s apart: the second verse ran a line ahead)."""
+    differ = [i for i, (a, b) in enumerate(zip(stamped, moved)) if a["text"] and a["t"] != b["t"]]
+    heard = []
+    for turn, lines in enumerate((stamped, moved)):
+        scores = {}
+        align.align(lines, samples, rate, progress=progress and (lambda f, turn=turn: progress((turn + f) / 2)), scores=scores)
+        heard.append(sum(scores.get(i, 0.0) for i in differ))
+    return moved if heard[1] > heard[0] else stamped
+
 def timed_lyrics(folder: Path, raw: str, samples_path: Path, lines: list[dict], progress=None) -> list[dict]:
     """Word timing and guides for these lyrics, reused from timed.json when the LRC text is unchanged."""
     key = f"{TIMING_VERSION}:{hashlib.sha256(raw.encode()).hexdigest()}"
@@ -86,12 +100,16 @@ def timed_lyrics(folder: Path, raw: str, samples_path: Path, lines: list[dict], 
     if shift := lyrics.find_shift(lines, energy):
         log.info("Lyrics for %s shifted %+.2fs to match the vocals", folder.name, shift)
         lyrics.shift_lines(lines, shift)
-    if any(moved := lyrics.shift_sections(lines, energy)):
-        log.info("Lyric sections for %s moved %s to match the vocals", folder.name, moved)
+    stamped = copy.deepcopy(lines)
+    moved = lyrics.shift_sections(lines, energy)
     aligned = True
     try:
         # Forced alignment on the vocals; lines it cannot place keep the energy estimate.
-        align.align(lines, samples, rate, progress=progress)
+        if any(moved):
+            lines = better_heard(stamped, lines, samples, rate, progress)
+            log.info("Lyric sections for %s: %s", folder.name, "kept as stamped" if lines is stamped else f"moved {moved} to match the vocals")
+        else:
+            align.align(lines, samples, rate, progress=progress)
     except Exception:
         log.exception("Forced alignment unavailable for %s", folder.name)
         aligned = False

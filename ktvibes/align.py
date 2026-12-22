@@ -13,6 +13,7 @@ _bundle = _model = None
 _lock = threading.Lock()
 HAN = re.compile(r"[㐀-鿿豈-﫿]")
 MIN_SCORE = 0.2  # Mean token probability below this means the aligner is guessing.
+EARLY = 2.5  # A line found this long before its stamp is a mistake: stamps run late by less, once shifted.
 LEAD = 0.1  # The aligner marks words ~0.1s after they begin; karaoke should never lag.
 
 def spoken_letters(units: list[str]) -> list[str]:
@@ -69,9 +70,10 @@ def runs(lines: list[dict], words: dict[int, list[str]], longest: float = 30) ->
         current.append(index)
     return groups + ([current] if current else [])
 
-def align(lines: list[dict], samples, rate: int, pad: float = 0.4, progress=None) -> set[int]:
+def align(lines: list[dict], samples, rate: int, pad: float = 0.4, progress=None, scores: dict | None = None) -> set[int]:
     """Time units for every line the aligner is confident about. Returns aligned line indexes.
-    progress(fraction) is called after each run of lines."""
+    progress(fraction) is called after each run of lines. `scores` is filled with how surely each aligned
+    line's words were heard (0-1), to tell which of two placements is right."""
     import torch
     import torchaudio.functional as F
     with _lock:
@@ -109,8 +111,11 @@ def align(lines: list[dict], samples, rate: int, pad: float = 0.4, progress=None
             for index in group:
                 mine = [next(spans) for _ in words[index]]
                 # Mean token probability below MIN_SCORE means the aligner is guessing on this line.
-                if index in context or sum(s.score for word in mine for s in word) / sum(len(word) for word in mine) < MIN_SCORE:
+                score = float(sum(s.score for word in mine for s in word) / sum(len(word) for word in mine))
+                if index in context or score < MIN_SCORE:
                     continue
+                if start + mine[0][0].start * seconds - LEAD < lines[index]["t"] - EARLY:
+                    continue  # Squeezed in ahead of its turn, which would skip the lines before it.
                 timed = iter(mine)
                 result, last = [], start
                 for unit, letter in zip(units[index], letters[index]):
@@ -123,6 +128,8 @@ def align(lines: list[dict], samples, rate: int, pad: float = 0.4, progress=None
                         result.append([unit, round(last, 2), round(last, 2)])  # punctuation/space
                 lines[index]["units"] = result
                 aligned.add(index)
+                if scores is not None:
+                    scores[index] = score
 
         previous, groups = [], runs(lines, words)
         for done, group in enumerate(groups):
