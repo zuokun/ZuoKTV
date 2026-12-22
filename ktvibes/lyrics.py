@@ -7,6 +7,8 @@ import logging
 import re
 import sys
 
+from . import names
+
 log = logging.getLogger(__name__)
 
 STAMP = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\]")
@@ -590,8 +592,9 @@ def scripts(text: str) -> list[str]:
 def wordings(query: str) -> list[list[str]]:
     """What to search for, group by group until one finds something: the query, then only its Chinese, Japanese or Korean
     part, then only its Latin part. LRCLIB needs every word to match, and "Ann白安 …这样的你What brings me to you" never does."""
-    native = " ".join(re.findall(rf"[{CJK}]+", query))
-    latin = " ".join(re.sub(rf"[{CJK}]+", " ", query).split())
+    plain = names.NOTE.sub(" ", query)  # "(林家謙分擔合唱曲)" and "(feat. …)" are not the song's name
+    native = " ".join(re.findall(rf"[{CJK}]+", plain))
+    latin = " ".join(re.sub(rf"[{CJK}]+", " ", plain).split())
     groups = [scripts(query)]
     if native and latin:
         groups += [scripts(native)] + ([[latin]] if len(latin) > 3 else [])
@@ -647,7 +650,12 @@ async def lookup(artist: str, title: str, duration: float, hints: tuple[str, ...
     Searches use the singer, the song and the event (tried first, then left out, as few records name one). `hints`, the
     YouTube title, only tells the language and is never searched for."""
     import httpx
-    artists, titles = variants(artist), variants(title)
+    # The short names first ("林宥嘉", "瑪莉晚安了"), then the parts of a bilingual one; notes and guests are never searched for.
+    # A bilingual name is left out whole when shortened: "晴天 Sunny Day" finds nothing that 晴天 doesn't.
+    parts = lambda short, whole: list(dict.fromkeys([short, *(v for v in variants(whole) if short == whole or v != whole)]))
+    artists = parts(names.short_singer(artist), artist)
+    titles = parts(names.short_title(title), names.without_notes(title))
+    artist, title = artists[0], titles[0]
     want = wanted_script(artist, title, *hints)
     found = []
     # Without a language hint, a record with CJK lyrics still suggests romanized ones are a poor second.

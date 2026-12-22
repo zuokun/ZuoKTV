@@ -8,6 +8,7 @@ import re
 import time
 import uuid
 from . import songbook
+from . import names
 from .lyrics import CHINESE, GUIDE_SLOTS, cantonese, chinese_lines, chinese_script
 
 DISPLAY = {"video_mode": ("show", "blur", "hide"), "lyric_mode": ("two", "scroll", "off"), "theme": ("default", "classic"), "chinese": CHINESE}
@@ -94,6 +95,7 @@ class State:
         if item is None:
             return None
         out = item if lyrics else {k: v for k, v in item.items() if k != "lyrics"}
+        out = {**out, "search": names.search_text(item["artist"], item["title"])}  # fills the remote's lyrics search box
         if self.chinese != "original":
             out = {**out, **{k: chinese_script(out[k], self.chinese) for k in ("artist", "title", "event") if isinstance(out.get(k), str)}}
             if lyrics and out.get("lyrics"):

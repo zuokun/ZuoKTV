@@ -654,7 +654,7 @@ async function pickLyrics(song){
  head.append(name,close);close.setAttribute('aria-label','Close');
  // Search LRCLIB by hand when the automatic lookup found nothing or the wrong song.
  const form=el('form',undefined,'lyric-search'),input=el('input'),go=el('button','Search');
- input.type='search';input.value=`${song.artist} ${song.title}`;input.placeholder='Artist and song title';input.setAttribute('aria-label','Search lyrics');go.type='submit';
+ input.type='search';input.value=(song.search||`${song.artist} ${song.title}`);input.placeholder='Artist and song title';input.setAttribute('aria-label','Search lyrics');go.type='submit';
  form.append(input,go);form.onsubmit=e=>{e.preventDefault();if(go.disabled)return;input.blur();show(input.value.trim());};
  panel.append(head,form,list);
  // Rate-limited or busy: Search counts the wait down and stays off until it is over, rather than being refused again.
@@ -692,7 +692,7 @@ async function pickLyrics(song){
    }
    if(extra.length){const all=el('button',undefined,'lyric-all');all.append(el('span',`${options.length}개 모두 보기 · `,'classic-only'),`Show all ${options.length} versions`);all.onclick=()=>{all.replaceWith(...extra);};list.append(all);}
    // NetEase is asked by itself only when LRCLIB has nothing; this is for when what LRCLIB has is wrong.
-   if(options.length&&!options.some(o=>o.source==='NetEase')){const more=el('button','Not right? Search NetEase','lyric-all lyric-netease');more.onclick=()=>show(input.value.trim()||`${song.artist} ${song.title}`,true);list.append(more);}
+   if(options.length&&!options.some(o=>o.source==='NetEase')){const more=el('button','Not right? Search NetEase','lyric-all lyric-netease');more.onclick=()=>show(input.value.trim()||(song.search||`${song.artist} ${song.title}`),true);list.append(more);}
   }catch(error){if(mine!==latest)return;list.replaceChildren(el('p',error.message,'error'));if(error.retryAfter)holdOff(error.retryAfter);}
  }
  show('');

@@ -70,6 +70,43 @@ def _song_in_brackets(text: str):
     return None
 
 
+CJK_CHAR = r"\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af"
+NOTE = re.compile(r"\s*[(（][^)）]*(?:[)）]|$)")
+FEATURING = re.compile(r"(?i)\s*[(（]\s*(?:feat|ft)\b[^)）]*(?:[)）]|$)|\s+(?:feat|ft)\b\.?\s.*$")
+
+
+def without_notes(title: str) -> str:
+    """The song without its guests, and a Chinese, Japanese or Korean one without any bracketed note:
+    "瑪莉晚安了(林家謙分擔合唱曲)Good Night Marie(feat.Terence Lam)" -> "瑪莉晚安了 Good Night Marie"."""
+    title = FEATURING.sub(" ", title).strip() or title
+    if re.match(rf"[{CJK_CHAR}]", title):
+        title = re.sub(r"\s+", " ", NOTE.sub(" ", title)).strip() or title
+    return title
+
+
+def short_title(title: str) -> str:
+    """The song's own name alone: also without the English translation after it. "戀愛ing" and "不是F4" are whole names."""
+    title = without_notes(title)
+    m = re.match(rf"([{CJK_CHAR}](?:[^A-Za-z]*[{CJK_CHAR}\d!！?？])?)(\s*)([A-Za-z][^{CJK_CHAR}]*)$", title)
+    return m[1].strip() if m and (m[2] or m[3][0].isupper() and len(m[3]) > 3) else title
+
+
+def short_singer(artist: str) -> str:
+    """A singer's native name alone: "林宥嘉 Yoga Lin" and "Ann白安" -> 林宥嘉, 白安; duets keep both singers.
+    "IU(아이유)" stays, as the bracket is the lesser name."""
+    def native(name):
+        plain = NOTE.sub(" ", name).strip() or name
+        runs = re.findall(rf"[{CJK_CHAR}·・]+", plain)
+        return runs[0] if len(runs) == 1 and len(runs[0]) > 1 and re.search(r"[A-Za-z]", plain) else name.strip()
+    parts = re.split(r"\s*[&＆×]\s*", artist)
+    return " & ".join(map(native, parts)) if [native(p) for p in parts] != [p.strip() for p in parts] else artist
+
+
+def search_text(artist: str, title: str) -> str:
+    """What to look lyrics up by: the short singer and song, also for songs saved under longer names."""
+    return " ".join(tidy_song(artist, title))
+
+
 def tidy_song(artist: str, title: str) -> tuple[str, str]:
     artist, title = artist or "", title or ""
     singer = None
@@ -90,7 +127,7 @@ def tidy_song(artist: str, title: str) -> tuple[str, str]:
     happening = event(title, singer or artist)
     if happening and happening in title and tidy(title.replace(happening, " ")) not in ("", title):
         title = tidy(title.replace(happening, " "))
-    return (singer or artist or title), title
+    return short_singer(singer or artist) or short_title(title), short_title(title)
 
 
 def event(source_title: str, artist: str = "", title: str = "") -> str | None:
