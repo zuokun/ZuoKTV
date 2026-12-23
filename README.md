@@ -118,7 +118,7 @@ The settings keep their original `KTVIBES_` names.
 | Variable | Default | |
 |---|---|---|
 | `KTVIBES_PORT` | `8765` | Server port. Unset, ZuoKTV moves to the next free port when another program uses 8765 (not when `KTVIBES_REMOTE_URL` is set, since the QR code shows that address as given) |
-| `KTVIBES_REMOTE_URL` | detected | Address in the QR code. Set it if detection picks the wrong network, e.g. with a VPN: `http://<pc-ip>:8765` (the QR code adds `/remote`) |
+| `KTVIBES_REMOTE_URL` | detected | Address in the QR code. Set it if detection picks the wrong network, e.g. with a VPN: `http://<pc-ip>:8765` (the QR code adds `/remote`). A domain name of your own (a reverse proxy) only works when it is set here |
 | `KTVIBES_CACHE` | `./cache` | Where songs are stored, about 30 MB each |
 | `KTVIBES_COOKIES_FROM_BROWSER` | unset | If songs fail with "Sign in to confirm you're not a bot", set this to a browser you're signed in to YouTube with (`chrome`, `firefox`, `edge`, `safari`…), and ZuoKTV uses its YouTube cookies |
 | `KTVIBES_VIDEO_HEIGHT` | `720` | Highest music video resolution to download, e.g. `1080` (about twice the size) |
@@ -189,7 +189,7 @@ uv run python -m ktvibes.separate cache/fJ9rUzIMcZQ/audio.m4a cache/fJ9rUzIMcZQ
 
 `ktvibes/main.py` serves the API, WebSocket, media range requests, QR, and static pages. `queue.py` owns state, and `worker.py` prepares one entry at a time. `youtube.py`, `lyrics.py`, and `separate.py` wrap the external providers. The frontend is plain HTML/CSS/JavaScript with no build step.
 
-The queue and the media cache persist across restarts. Microphone input, scoring and authentication are not included. The remote is intended for your local network.
+The queue and the media cache persist across restarts. Microphone input, scoring and authentication are not included. The remote is intended for your local network: anyone on it can use the remote. Other websites can't, as requests from them are refused.
 
 ## Thanks
 

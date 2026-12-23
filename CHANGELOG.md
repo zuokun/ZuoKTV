@@ -4,6 +4,10 @@ Notable changes to KTVibes. To get the latest version, see [Updating](README.md#
 
 ## [Unreleased]
 
+### Fixed
+- A song keeps its lyrics, hand-picked ones included, and its timing adjustment when it is queued under another name. Search's shorter names made ZuoKTV look the lyrics up again and replace them.
+- Other websites can no longer control the server from a browser on the same network. Changes and the live connection are accepted only from ZuoKTV's own pages, the TV app and tools, and only at an IP address, a home-network name or the address in `KTVIBES_REMOTE_URL`.
+
 ## [0.9.2] - 2026-12-09
 
 ### Changed

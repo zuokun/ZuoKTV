@@ -202,8 +202,10 @@ async def run(state, cache: Path):
             cached = (folder / "lyrics.lrc").read_text(encoding="utf-8") if (folder / "lyrics.lrc").is_file() else ""
             raw = ""
             same = meta.get("lyrics_identity") == identity
-            if same and lyrics.parse_lrc(cached):
-                raw = cached
+            if lyrics.parse_lrc(cached):
+                # Kept under any name: this video's lyrics may be hand-picked, and Search can name it differently than
+                # it was saved. The remote's lyrics picker changes them.
+                raw, meta["lyrics_identity"] = cached, identity
                 item["lyrics"] = lyrics.parse_lrc(cached)
             elif same and time.time() - meta.get("lyrics_checked", 0) < LYRICS_RECHECK and meta.get("lyrics_sources", 1) >= LYRICS_SOURCES:
                 pass  # LRCLIB had none recently; "Lyrics language…" on the remote still searches

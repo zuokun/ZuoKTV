@@ -31,6 +31,37 @@ class APITests(unittest.TestCase):
             item.stop()
         self.temp.cleanup()
 
+    def test_other_websites_cannot_control_the_server(self):
+        from starlette.websockets import WebSocketDisconnect
+        evil = {'Origin': 'https://evil.example'}
+        with patch.object(self.main, 'pull', return_value=('a', 'a', [])) as pull:
+            for headers in (evil, {'Origin': 'null'}, {'Origin': 'http://testserver:9999'}):
+                self.assertEqual(self.client.post('/api/update', headers=headers).status_code, 403)
+            pull.assert_not_called()
+            # ZuoKTV's own pages, and the TV app, which sends no Origin.
+            for headers in ({'Origin': 'http://testserver'}, {}, {'Host': '192.168.1.5:8765', 'Origin': 'http://192.168.1.5:8765'}):
+                self.assertEqual(self.client.post('/api/update', headers=headers).status_code, 200)
+        with self.assertRaises(WebSocketDisconnect):
+            with self.client.websocket_connect('/ws?role=tv', headers=evil):
+                pass
+        self.assertIsNone(self.main.state.player)
+        with self.client.websocket_connect('/ws?role=remote', headers={'Origin': 'http://testserver'}) as remote:
+            self.assertEqual(remote.receive_json()['type'], 'state')
+
+    def test_a_public_domain_pointed_here_is_refused(self):
+        folder = Path(self.temp.name) / 'aaaaaaaaaaa'
+        folder.mkdir()
+        rebound = {'Host': 'evil.example:8765', 'Origin': 'http://evil.example:8765'}
+        self.assertEqual(self.client.delete('/api/songs/aaaaaaaaaaa', headers=rebound).status_code, 403)
+        self.assertTrue(folder.exists())
+        for host, status in (('localhost:8765', 200), ('[::1]:8765', 200), ('desktop-pc:8765', 200), ('ktv.local', 200), ('ktv.example', 403), ('[', 403)):
+            with self.subTest(host=host):
+                self.assertEqual(self.client.get('/api/state', headers={'Host': host}).status_code, status)
+        with patch.dict('os.environ', {'KTVIBES_REMOTE_URL': 'https://ktv.example/remote'}):
+            for host in ('ktv.example', '127.0.0.1:8765'):  # a reverse proxy may pass its own Host on, or not
+                self.assertEqual(self.client.delete('/api/songs/bbbbbbbbbbb', headers={'Host': host, 'Origin': 'https://ktv.example'}).status_code, 404)
+            self.assertEqual(self.client.get('/api/state', headers={'Host': 'other.example'}).status_code, 403)
+
     def test_current_lyrics_empty_stage(self):
         response = self.client.get('/api/current/lyrics')
         self.assertEqual(response.status_code, 200)

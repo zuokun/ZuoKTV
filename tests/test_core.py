@@ -446,6 +446,45 @@ class WorkerRunTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(asyncio.CancelledError):
                     await task
 
+    async def test_a_song_queued_under_another_name_keeps_its_lyrics(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from ktvibes import worker
+        looked_up = []
+        async def fetch(*args):
+            looked_up.append(args[:2])
+            return {'raw': '[00:01.00]other', 'lines': parse_lrc('[00:01.00]other')}
+        mine = '[00:01.00]hand picked'
+        for lrc, kept in ((mine, True), ('', False)):  # one without lyrics is still looked up under the new name
+            state = State()
+            with self.subTest(kept=kept), tempfile.TemporaryDirectory() as temp, \
+                 patch.object(worker, 'warm_models', lambda: None), \
+                 patch.object(worker, 'fetch_video', lambda *args: None), \
+                 patch.object(worker.stems, 'ready', lambda folder: True), \
+                 patch.object(worker.sf, 'info', lambda path: SimpleNamespace(duration=100)), \
+                 patch.object(worker, 'timed_lyrics', lambda folder, raw, path, lines, progress: lines), \
+                 patch.object(worker.lyrics, 'fetch', fetch):
+                folder = Path(temp) / 'aaaaaaaaaaa'
+                folder.mkdir()
+                (folder / 'lyrics.lrc').write_text(lrc, encoding='utf-8')
+                worker.save_meta(folder, {'lyrics_identity': ['林宥嘉 Yoga Lin', '瑪莉晚安了 Good Night Marie'], 'lyric_offset': 1.5})
+                task = asyncio.create_task(worker.run(state, Path(temp)))
+                try:
+                    item = await state.add('aaaaaaaaaaa', '林宥嘉', '瑪莉晚安了')
+                    for _ in range(60):
+                        if item['status'] == 'ready':
+                            break
+                        await asyncio.sleep(0.05)
+                    meta = worker.songbook.read(folder / 'meta.json')
+                    self.assertEqual((item['status'], meta['title'], meta['lyrics_identity']), ('ready', '瑪莉晚安了', ['林宥嘉', '瑪莉晚安了']))
+                    self.assertEqual((folder / 'lyrics.lrc').read_text(encoding='utf-8'), mine if kept else '[00:01.00]other')
+                    self.assertEqual(item['offset'], 1.5 if kept else 0)
+                finally:
+                    task.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await task
+            self.assertEqual(len(looked_up), 0 if kept else 1)
+
     async def test_meta_is_read_as_utf8_whatever_the_locale(self):
         from types import SimpleNamespace
         from unittest.mock import patch

@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 from .queue import State
+from .guard import Guard
 from . import lyrics, names, songbook, stems, worker, youtube
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -67,6 +68,8 @@ async def tv():
 @app.get("/remote")
 async def remote():
     return FileResponse(ROOT / "static/remote.html")
+
+app.add_middleware(Guard)  # added last, so it runs before anything else
 
 @app.get("/api/state")
 async def get_state():
